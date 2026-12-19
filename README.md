@@ -42,8 +42,26 @@ xcodegen generate && open LocationLoop.xcodeproj
    VPN configuration, location access and notifications.
 4. Tap **Stop** to get your real location back.
 
-The [Releases](https://github.com/ptrinh/LocationLoop-iOS/releases) page has an unsigned
-`.ipa` for people who sign apps with their own tools. It does not install as it is.
+### Without Xcode: Sideloadly or AltStore
+
+Untested so far; please report how it goes. A paid developer account is still needed: a
+free Apple ID cannot have the Network Extension entitlement, so the app would install but
+never connect.
+
+1. Download the `.ipa` from [Releases](https://github.com/ptrinh/LocationLoop-iOS/releases).
+   It is not signed for any device; the tool signs it with your account.
+2. Sign and install it:
+   - **[Sideloadly](https://sideloadly.io)** (Mac or Windows): drop the `.ipa` in, enter
+     your Apple ID, and under *Advanced options* set a bundle ID of your own, such as
+     `com.example.locationloop`. Leave *Remove app extensions* off: the tunnel is one.
+   - **[AltStore](https://altstore.io)**: open the `.ipa` from *My Apps ▸ +* and choose
+     to keep the app extensions when asked.
+3. Make the pairing file on a computer and give it to the app:
+   `BUNDLE_ID=<the bundle ID the app got> tools/make-pairing.sh`. If the copy fails, the
+   script keeps the file; send it to the iPhone and import it with **Setup ▸ Import pairing file**.
+4. Continue from step 3 of the list above.
+
+If **Start** stops at the VPN step, the signature lacks the Network Extension entitlement.
 
 ## Limits
 

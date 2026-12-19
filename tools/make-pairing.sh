@@ -52,6 +52,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 HOSTNAME_ARG="${HOSTNAME_ARG:-locationloop}"
+# A re-signed app has another bundle identifier: BUNDLE_ID=com.example.locationloop tools/make-pairing.sh
+BUNDLE_ID="${BUNDLE_ID:-uk.trinh.locationloop}"
 OUT="${OUT:-rppairing.plist}"
 if [[ -d "$OUT" ]]; then
   echo "The output must be a file name, not a folder: $OUT" >&2
@@ -220,7 +222,7 @@ echo "To withdraw the trust, delete it there, or on the device use Settings > De
 echo "Clear Trusted Computers; LocationLoop then needs a new pairing file."
 # LocationLoop picks the file up from its Documents folder and removes it there.
 # The tool can report errors on stderr with exit code 0, so stderr counts as failure.
-if afc_err="$("$BIN" ${UDID_ARGS[@]+"${UDID_ARGS[@]}"} afc --documents uk.trinh.locationloop upload "$TMP" /Documents/rppairing.plist 2>&1 >/dev/null)" && [[ -z "$afc_err" ]]; then
+if afc_err="$("$BIN" ${UDID_ARGS[@]+"${UDID_ARGS[@]}"} afc --documents "$BUNDLE_ID" upload "$TMP" /Documents/rppairing.plist 2>&1 >/dev/null)" && [[ -z "$afc_err" ]]; then
   echo "Copied into LocationLoop and removed here. Open LocationLoop to finish."
 else
   {
