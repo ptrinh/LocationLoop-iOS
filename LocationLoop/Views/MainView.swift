@@ -140,7 +140,8 @@ struct MainView: View {
             }
             .pickerStyle(.segmented)
 
-            HStack(alignment: .top, spacing: 12) {
+            Button(action: showCurrent) {
+              HStack(alignment: .top, spacing: 12) {
                 Image(systemName: status.symbol)
                     .font(.title2)
                     .foregroundStyle(status.tint)
@@ -151,8 +152,12 @@ struct MainView: View {
                     Text(status.detail).font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
+              }
+              .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
+            .accessibilityHint("Shows the current location on the map")
 
             if session.needsTakeover {
                 Button("Resume", action: session.takeOver)
@@ -264,6 +269,15 @@ struct MainView: View {
         guard let sent = session.lastSent else { return "" }
         let seconds = max(0, Int(now.timeIntervalSince(sent)))
         return seconds < 5 ? "Position sent just now" : "Position sent \(seconds) s ago"
+    }
+
+    /// Centres the map, zoomed in, on where the phone is now: what iOS reports, else the loop's dot.
+    private func showCurrent() {
+        guard let target = systemLocation.coordinate ?? shown?.coordinate.location else { return }
+        withAnimation {
+            camera = .region(MKCoordinateRegion(
+                center: target, span: MKCoordinateSpan(latitudeDelta: 0.003, longitudeDelta: 0.003)))
+        }
     }
 
     private func toggle() {

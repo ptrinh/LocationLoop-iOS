@@ -79,7 +79,6 @@ struct PlaceBadge: View {
 /// Green while the loop holds a simulated location, red while the real one shows.
 struct LiveDot: View {
     let simulated: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var tint: Color { simulated ? .green : .red }
 
     private static let period = 2.6
@@ -87,25 +86,22 @@ struct LiveDot: View {
 
     var body: some View {
         ZStack {
-            if reduceMotion {
-                Circle().fill(tint.opacity(0.25)).frame(width: 70, height: 70)
-            } else {
-                // Driven by the clock: an animation started in onAppear does not run inside a map annotation.
-                TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
-                    let time = context.date.timeIntervalSinceReferenceDate
-                    ZStack {
-                        ForEach(0..<2, id: \.self) { wave in
-                            let phase = (time / Self.period + Double(wave) * 0.5).truncatingRemainder(dividingBy: 1)
-                            Circle()
-                                .fill(tint)
-                                .frame(width: Self.reach, height: Self.reach)
-                                .scaleEffect(0.15 + 0.85 * phase)
-                                .opacity(0.45 * (1 - phase))
-                        }
+            // The waves are the signal itself (live, and which colour), so they run with Reduce Motion too.
+            // Driven by the clock: an animation started in onAppear does not run inside a map annotation.
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+                let time = context.date.timeIntervalSinceReferenceDate
+                ZStack {
+                    ForEach(0..<2, id: \.self) { wave in
+                        let phase = (time / Self.period + Double(wave) * 0.5).truncatingRemainder(dividingBy: 1)
+                        Circle()
+                            .fill(tint)
+                            .frame(width: Self.reach, height: Self.reach)
+                            .scaleEffect(0.15 + 0.85 * phase)
+                            .opacity(0.45 * (1 - phase))
                     }
                 }
-                .frame(width: Self.reach, height: Self.reach)
             }
+            .frame(width: Self.reach, height: Self.reach)
             Circle().fill(Color.white).frame(width: 20, height: 20).shadow(radius: 2)
             Circle().fill(tint).frame(width: 14, height: 14)
         }
