@@ -8,6 +8,7 @@ struct SetupView: View {
     @Environment(\.dismiss) private var dismiss
 
     @AppStorage(SettingsKey.stayInterval) private var stayInterval = Cadence.defaultStay
+    @AppStorage(SettingsKey.driftMeters) private var driftMeters = Persona.defaultDrift
     @AppStorage(SettingsKey.hostname) private var hostname = Defaults.hostname
 
     private enum Importing { case pairing, routine }
@@ -116,6 +117,13 @@ struct SetupView: View {
                 Text("While staying, send every \(Int(stayInterval)) s")
                 Slider(value: $stayInterval, in: Cadence.stayRange, step: 5)
                     .accessibilityLabel("Seconds between sends while staying")
+            }
+            VStack(alignment: .leading) {
+                Text(driftMeters > 0 ? "While staying, wander up to \(Int(driftMeters)) m" : "While staying, do not wander")
+                Slider(value: $driftMeters, in: Persona.driftRange, step: 5) { editing in
+                    if !editing { store.settingsChanged() }
+                }
+                .accessibilityLabel("Meters the position wanders while staying")
             }
             if session.locationDenied {
                 Label("Location access is off, so the loop stops soon after the app leaves the screen. Allow it in Settings ▸ LocationLoop.",

@@ -19,6 +19,8 @@ public struct Fix: Sendable, Equatable {
 public final class Persona: @unchecked Sendable {
     public let routine: Routine
     public let routes: RouteBook
+    /// How far the reported position wanders from where the person is while staying, in meters.
+    public let driftMeters: Double
     private let planner: Planner
     private let lock = NSLock()
     private var cached: [DayPlan] = []
@@ -30,10 +32,16 @@ public final class Persona: @unchecked Sendable {
     static let moveJitter = (meters: 2.5, period: 8.0)
     /// The spot inside a place stays within this share of its radius.
     static let spotShare = 0.6
+    /// Slow enough to look like a receiver indoors settling, not like walking.
+    static let driftPeriod = 240.0
+    static let driftFade = 60.0
+    public static let driftRange = 0.0...50.0
+    public static let defaultDrift = 30.0
 
-    public init(routine: Routine, routes: RouteBook) {
+    public init(routine: Routine, routes: RouteBook, driftMeters: Double = 0) {
         self.routine = routine
         self.routes = routes
+        self.driftMeters = min(max(driftMeters, Self.driftRange.lowerBound), Self.driftRange.upperBound)
         planner = Planner(routine: routine, routes: routes)
     }
 
@@ -74,10 +82,15 @@ public final class Persona: @unchecked Sendable {
             let glide = fade(Self.spotGlide, start: afterTravel, end: beforeTravel)
             let jitterGain = Self.stayJitter.meters * fade(Self.jitterFade, start: afterTravel, end: beforeTravel)
             let key = Seed.mix(routine.seed, Seed.text(place.id), 20)
+            // Per axis 1/sqrt(2) of the setting, so the wander stays within `driftMeters` of the spot.
+            let driftGain = driftMeters * 0.5.squareRoot() * fade(Self.driftFade, start: afterTravel, end: beforeTravel)
+            let driftKey = Seed.mix(routine.seed, Seed.text(place.id), 22)
             let north = spot.north * glide
                 + SmoothNoise.value(seed: key, time: absolute, period: Self.stayJitter.period) * jitterGain
+                + SmoothNoise.value(seed: driftKey, time: absolute, period: Self.driftPeriod) * driftGain
             let east = spot.east * glide
                 + SmoothNoise.value(seed: key ^ 0xA5A5, time: absolute, period: Self.stayJitter.period) * jitterGain
+                + SmoothNoise.value(seed: driftKey ^ 0xA5A5, time: absolute, period: Self.driftPeriod) * driftGain
             return Fix(coordinate: place.coordinate.offset(north: north, east: east), isMoving: false, speed: 0,
                        mode: nil, placeID: place.id, destinationID: nil, untilChange: untilChange)
 

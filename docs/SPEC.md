@@ -182,7 +182,12 @@ noise with smoothstep interpolation between seeded knots), so it never jumps.
 | --- | --- | --- | --- |
 | staying | spot inside the place | up to 60 % of the radius | new spot every 10–40 min (fixed per place), 30 s glide |
 | staying | receiver jitter | ±3 m | 40 s |
+| staying | drift (setting, 0–50 m, default 30 m) | within the set distance of the spot | 240 s, fades over 60 s next to a journey |
 | moving | lateral and along-track jitter | ±2.5 m | 8 s |
+
+The drift imitates an indoor receiver and may leave the place's radius. It moves the reported
+point only: the simulation channel takes latitude and longitude and nothing else, so the
+accuracy circle Find My draws cannot be set. There is no drift on the road.
 
 ### 5.5 Output
 

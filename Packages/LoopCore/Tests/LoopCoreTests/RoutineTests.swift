@@ -165,6 +165,31 @@ final class RoutineTests: XCTestCase {
         XCTAssertGreaterThan(farthest, 3, "vehicles should actually move")
     }
 
+    func testDriftWandersWithoutJumping() throws {
+        let routine = try sample()
+        let book = routes(for: routine)
+        let still = Persona(routine: routine, routes: book)
+        let drifting = Persona(routine: routine, routes: book, driftMeters: 50)
+        let start = date("2026-12-14T17:00:00Z")
+        var previous = try XCTUnwrap(drifting.fix(at: start))
+        var farthest = 0.0
+        for second in 1...86_400 {
+            let moment = start.addingTimeInterval(Double(second))
+            let fix = try XCTUnwrap(drifting.fix(at: moment))
+            let base = try XCTUnwrap(still.fix(at: moment))
+            let off = fix.coordinate.distance(to: base.coordinate)
+            XCTAssertLessThanOrEqual(off, 50.5, "drift of \(off) m at second \(second)")
+            if fix.isMoving { XCTAssertLessThan(off, 0.01, "no drift on the road") }
+            let step = fix.coordinate.distance(to: previous.coordinate)
+            let limit = (fix.isMoving || previous.isMoving ? TravelMode.motorbike.topSpeed : 1) + 5
+            XCTAssertLessThan(step, limit, "jump of \(step) m at second \(second)")
+            if off > 50.5 || step >= limit { return }
+            farthest = max(farthest, off)
+            previous = fix
+        }
+        XCTAssertGreaterThan(farthest, 20, "a 50 m setting should wander well away from the spot")
+    }
+
     func testStaysInsideThePlace() throws {
         let routine = try sample()
         let persona = Persona(routine: routine, routes: routes(for: routine))

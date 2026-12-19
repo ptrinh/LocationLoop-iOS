@@ -7,6 +7,8 @@ enum SettingsKey {
     static let lastPort = "lastPairingPort"
     /// Seconds between sends while the simulated person stays in one place.
     static let stayInterval = "stayInterval"
+    /// Meters the reported position wanders while staying; 0 turns it off.
+    static let driftMeters = "driftMeters"
     /// The loop was on when the app last ran; it starts again by itself.
     static let wasRunning = "loopWasRunning"
 }
@@ -18,6 +20,7 @@ enum Defaults {
         UserDefaults.standard.register(defaults: [
             SettingsKey.hostname: hostname,
             SettingsKey.stayInterval: Cadence.defaultStay,
+            SettingsKey.driftMeters: Persona.defaultDrift,
         ])
     }
 

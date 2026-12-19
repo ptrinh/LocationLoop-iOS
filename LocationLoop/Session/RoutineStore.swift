@@ -51,11 +51,15 @@ final class RoutineStore: ObservableObject {
         rebuild()
     }
 
+    /// A setting the persona is built from changed.
+    func settingsChanged() { rebuild() }
+
     private func rebuild() {
         do {
             try routine.validate()
             problem = nil
-            persona = Persona(routine: routine, routes: routes)
+            persona = Persona(routine: routine, routes: routes,
+                              driftMeters: UserDefaults.standard.double(forKey: SettingsKey.driftMeters))
         } catch {
             problem = routine.places.isEmpty ? "Add your places to begin." : "\(error)"
             persona = nil
