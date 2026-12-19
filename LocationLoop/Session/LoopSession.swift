@@ -1,0 +1,418 @@
+import CoreLocation
+import Foundation
+import LoopCore
+import UIKit
+
+/// Keeps the simulated person's position on the device: connects, sends in the rhythm the
+/// person moves in, and reconnects when iOS or the network ends the connection.
+@MainActor
+final class LoopSession: ObservableObject {
+    enum State: Equatable {
+        case idle
+        case connecting(String)
+        case running
+        /// Not connected right now; the real location is visible until the next attempt works.
+        case reconnecting(String)
+        /// Stopped; the owner has to do something first.
+        case failed(String)
+
+        var isOn: Bool {
+            switch self {
+            case .idle, .failed: return false
+            default: return true
+            }
+        }
+    }
+
+    struct LogLine: Identifiable {
+        let id: Int
+        let time: Date
+        let text: String
+    }
+
+    @Published private(set) var state: State = .idle
+    /// The position last sent to the device.
+    @Published private(set) var fix: Fix?
+    @Published private(set) var lastSent: Date?
+    @Published private(set) var log: [LogLine] = []
+    /// Another VPN is selected in Settings; switching back needs the owner's tap.
+    @Published private(set) var needsTakeover = false
+    @Published private(set) var locationDenied = false
+
+    private var link = DeviceLink()
+    private let tunnel = LoopbackTunnel()
+    private let keepAlive = KeepAlive()
+    private var persona: Persona?
+    private var task: Task<Void, Never>?
+    private var sleeper: Task<Void, Never>?
+    /// Counts starts and stops, so work begun before the last one steps aside.
+    private var generation = 0
+    private var failures = 0
+    private var logCount = 0
+
+    private static let fallbackSendGap = 3.0
+
+    init() {
+        tunnel.log = { [weak self] line in self?.write(line) }
+        tunnel.onDrop = { [weak self] removed in self?.tunnelDropped(removed: removed) }
+        keepAlive.onStatus = { [weak self] line in self?.write(line) }
+        keepAlive.onDeniedChange = { [weak self] denied in self?.locationDenied = denied }
+        keepAlive.onFix = { [weak self] location in
+            self?.check(systemFix: location.coordinate, accuracy: location.horizontalAccuracy)
+        }
+    }
+
+    // MARK: - Control
+
+    /// `byOwner`: a tap, which also agrees to add the VPN configuration or to switch back to it.
+    func start(_ persona: Persona, byOwner: Bool) {
+        guard !state.isOn else { return update(persona) }
+        self.persona = persona
+        generation += 1
+        failures = 0
+        needsTakeover = false
+        UserDefaults.standard.set(true, forKey: SettingsKey.wasRunning)
+        if byOwner {
+            tunnel.allowCreate = true
+            tunnel.allowTakeover = true
+            Notifier.askOnce()
+        }
+        keepAlive.start()
+        state = .connecting("Connecting")
+        write("loop on")
+        let started = generation
+        task = Task { [weak self] in await self?.run(started) }
+    }
+
+    func stop() async {
+        guard state != .idle else { return }
+        generation += 1
+        task?.cancel()
+        sleeper?.cancel()
+        task = nil
+        UserDefaults.standard.set(false, forKey: SettingsKey.wasRunning)
+        keepAlive.stop()
+        Notifier.clear()
+        state = .idle
+        fix = nil
+        needsTakeover = false
+        // Clearing restores the real location; closing alone would do the same a moment later.
+        if link.isStuck {
+            link.release()
+            link = DeviceLink()
+        } else {
+            try? await link.clear()
+        }
+        await tunnel.stop()
+        write("loop off, real location restored")
+    }
+
+    /// The routine changed: the next send uses it. A routine that is invalid for a moment
+    /// while it is being edited changes nothing; the loop goes on with the last valid one.
+    func update(_ persona: Persona?) {
+        guard let persona else { return }
+        self.persona = persona
+        sleeper?.cancel()
+    }
+
+    /// The owner agreed to switch back from another VPN.
+    func takeOver() {
+        tunnel.allowTakeover = true
+        tunnel.allowCreate = true
+        needsTakeover = false
+        failures = 0
+        sleeper?.cancel()
+    }
+
+    /// The app came to the front: try now instead of waiting out a retry delay.
+    func becameActive() {
+        if case .reconnecting = state { sleeper?.cancel() }
+    }
+
+    // MARK: - Loop
+
+    private func run(_ started: Int) async {
+        while !Task.isCancelled, started == generation {
+            guard let persona, let fix = persona.fix(at: Date()) else {
+                return halt("The routine has no home.", started)
+            }
+            do {
+                try await send(fix.coordinate, started)
+                guard started == generation else { return }
+                tunnel.beat()
+                if failures > 0 { write("reconnected") }
+                failures = 0
+                Notifier.clear()
+                self.fix = fix
+                lastSent = Date()
+                state = .running
+                let stay = UserDefaults.standard.double(forKey: SettingsKey.stayInterval)
+                let wait = Cadence.interval(for: fix, stay: stay)
+                await pause(wait.seconds, tolerance: wait.tolerance)
+            } catch is CancellationError {
+                return
+            } catch {
+                guard started == generation else { return }
+                failures += 1
+                let failure = Failure(error)
+                write("\(failure.log), attempt \(failures)")
+                if failure.isFinal { return halt(failure.message, started) }
+                needsTakeover = failure.needsTakeover
+                state = .reconnecting(failure.message)
+                // A single miss is often a network change; the owner is told once it lasts.
+                if failures == 3 { Notifier.realLocationVisible(reason: failure.message) }
+                let delay = failure.needsTakeover ? 60 : Cadence.retryDelay(failures: failures)
+                await pause(delay, tolerance: delay / 3)
+            }
+        }
+    }
+
+    /// Ends the loop because trying again cannot help.
+    private func halt(_ message: String, _ started: Int) {
+        guard started == generation else { return }
+        generation += 1
+        UserDefaults.standard.set(false, forKey: SettingsKey.wasRunning)
+        keepAlive.stop()
+        fix = nil
+        state = .failed(message)
+        write("stopped: \(message)")
+        if UIApplication.shared.applicationState != .active { Notifier.realLocationVisible(reason: message) }
+        let old = link
+        link = DeviceLink()
+        Task {
+            await old.close()
+            await tunnel.stop()
+        }
+    }
+
+    /// Sleeps until the time is up, the routine changed, or iOS reset the location.
+    private func pause(_ seconds: Double, tolerance: Double) async {
+        let nap = Task {
+            // A wide tolerance lets iOS bundle this wakeup with others.
+            _ = try? await Task.sleep(for: .seconds(seconds), tolerance: .seconds(tolerance))
+        }
+        sleeper = nap
+        await withTaskCancellationHandler { await nap.value } onCancel: { nap.cancel() }
+        if sleeper == nap { sleeper = nil }
+    }
+
+    // MARK: - Device
+
+    private func send(_ coordinate: Coordinate, _ started: Int) async throws {
+        renewLinkIfStuck()
+        if !link.isOpen { try await reopen(started) }
+        do {
+            try await link.set(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        } catch let error where !(error is CancellationError) {
+            try ensureCurrent(started)
+            write("send failed: \(error.localizedDescription)")
+            renewLinkIfStuck()
+            try await reopen(started)
+            try await link.set(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        }
+    }
+
+    private func ensureCurrent(_ started: Int) throws {
+        guard started == generation else { throw CancellationError() }
+    }
+
+    private func renewLinkIfStuck() {
+        guard link.isStuck else { return }
+        write("device link stuck, replacing it")
+        link.release()
+        link = DeviceLink()
+    }
+
+    // A tunnel survives a switch to cellular but cannot be rebuilt without Wi-Fi.
+    private func reopen(_ started: Int) async throws {
+        try ensureCurrent(started)
+        if link.hasTunnel {
+            do {
+                try await link.openLocation()
+                try ensureCurrent(started)
+                write("location channel reopened")
+                return
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                write("reopen failed: \(error.localizedDescription)")
+                renewLinkIfStuck()
+            }
+        }
+        if fix == nil { state = .connecting("Connecting") }
+        try await openTunnel(started)
+        try await ensureDDI(started)
+        try await link.openLocation()
+        try ensureCurrent(started)
+        write("location service ready")
+    }
+
+    /// Last known or default port first, Bonjour only when that fails.
+    private func openTunnel(_ started: Int) async throws {
+        if PairingStore.adoptNow() {
+            PairingStore.clearRejection()
+            UserDefaults.standard.removeObject(forKey: SettingsKey.lastPort)
+            write("pairing file taken from Documents")
+        }
+        let pairing = try PairingStore.load()
+        try await tunnel.start()
+        try ensureCurrent(started)
+
+        let hostname = Defaults.hostnameValue
+        let stored = UserDefaults.standard.integer(forKey: SettingsKey.lastPort)
+        let first = (1...65535).contains(stored) ? UInt16(stored) : PortResolver.fallbackPort
+        var lastError: Error = DeviceError(.tunnel, "No port to try")
+        var rejected = false
+
+        func attempt(_ port: UInt16) async throws -> Bool {
+            try ensureCurrent(started)
+            do {
+                try await link.openTunnel(
+                    LinkConfig(host: TunnelAddress.peer, port: port, hostname: hostname, pairing: pairing))
+                try ensureCurrent(started)
+                UserDefaults.standard.set(Int(port), forKey: SettingsKey.lastPort)
+                write("tunnel up on port \(port)")
+                return true
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                try ensureCurrent(started)
+                write(error.localizedDescription)
+                if let device = error as? DeviceError,
+                   TunnelFailure.classify(code: device.code, subCode: device.subCode, message: device.message) == .rejected {
+                    rejected = true
+                }
+                renewLinkIfStuck()
+                lastError = error
+                return false
+            }
+        }
+
+        if try await attempt(first) { return }
+        let resolver = PortResolver()
+        let services = await resolver.browse()
+        try ensureCurrent(started)
+        // Names and addresses of other devices on the network stay out of the log.
+        for service in services { write("bonjour port \(service.port) \(service.isLocal ? "local" : "remote")") }
+        if resolver.searchRefused {
+            write("bonjour: search refused, Local Network access may be off")
+        } else if !services.contains(where: \.isLocal) {
+            write("no local pairing service: join any Wi-Fi to connect")
+        }
+        for port in PairingPorts.candidates(services) where port != first {
+            if try await attempt(port) { return }
+        }
+        if rejected {
+            throw DeviceError(.pairingRefused, "The device refused the pairing file")
+        }
+        if resolver.searchRefused {
+            throw DeviceError(.localNetwork, "Local Network access is off")
+        }
+        throw lastError
+    }
+
+    private func ensureDDI(_ started: Int) async throws {
+        let mounted = try await link.isDDIMounted()
+        try ensureCurrent(started)
+        if mounted { return }
+        // iOS refuses the image while Developer Mode is off, with an error that does not say why.
+        let developerMode = try? await link.developerMode()
+        try ensureCurrent(started)
+        if developerMode == .some(false) { throw DeviceError(.developerModeOff, "Developer Mode is off") }
+
+        let method = DDIMethod.current
+        write("Developer Disk Image not mounted, installing (\(method.rawValue))")
+        if !DDIStore.isDownloaded(method) { state = .connecting("Downloading Developer Disk Image") }
+        let folder = try await DDIStore.prepare(method) { [weak self] line in self?.write(line) }
+        try ensureCurrent(started)
+        state = .connecting("Installing Developer Disk Image")
+        try await link.mountDDI(from: folder, method: method)
+        try ensureCurrent(started)
+        write("Developer Disk Image installed")
+    }
+
+    private func tunnelDropped(removed: Bool) {
+        guard state.isOn else { return }
+        write(removed ? "VPN configuration removed" : "local tunnel stopped")
+        // The connection inside the tunnel is gone with it.
+        link.release()
+        link = DeviceLink()
+        sleeper?.cancel()
+    }
+
+    /// iOS can drop the simulation on its own, e.g. when another device of the same Apple Account
+    /// shares its location. A system fix far from what was sent means that happened.
+    private func check(systemFix: CLLocationCoordinate2D, accuracy: CLLocationAccuracy) {
+        guard state == .running, let fix, let lastSent else { return }
+        let distance = Coordinate(systemFix).distance(to: fix.coordinate)
+        guard distance - max(0, accuracy) > Cadence.jumpThreshold(for: fix) else { return }
+        // A reset that keeps coming back must not turn into a send loop.
+        guard Date().timeIntervalSince(lastSent) >= Self.fallbackSendGap else { return }
+        write("location reset by iOS, sending again")
+        sleeper?.cancel()
+    }
+
+    // The log never holds coordinates: neither the simulated nor the real ones.
+    private func write(_ text: String) {
+        logCount += 1
+        log.append(LogLine(id: logCount, time: Date(), text: text))
+        if log.count > 300 { log.removeFirst(log.count - 300) }
+    }
+
+    func clearLog() { log.removeAll() }
+}
+
+/// A device error in words for the owner, and whether trying again can help.
+struct Failure {
+    let message: String
+    let log: String
+    let isFinal: Bool
+    let needsTakeover: Bool
+
+    init(_ error: Error) {
+        guard let device = error as? DeviceError else {
+            message = error.localizedDescription
+            log = error.localizedDescription
+            isFinal = false
+            needsTakeover = false
+            return
+        }
+        log = device.message
+        var final = false
+        var takeover = false
+        switch device.kind {
+        case .pairingMissing:
+            message = "No pairing file. Create one with tools/make-pairing.sh and import it in Setup."
+            final = true
+        case .pairingInvalid, .pairingLockdown:
+            message = "The pairing file cannot be used. Create a new one with tools/make-pairing.sh."
+            final = true
+        case .pairingRefused:
+            message = "This iPhone refused the pairing file, as it does after an iOS update. Create a new one."
+            final = true
+        case .developerModeOff:
+            message = "Developer Mode is off. Turn it on in Settings ▸ Privacy & Security."
+            final = true
+        case .storage:
+            message = "The iPhone is out of storage."
+            final = true
+        case .otherVPN, .vpnNotice:
+            message = "Another VPN is selected. Tap Resume to switch back to LocationLoop."
+            takeover = true
+        case .localNetwork:
+            message = "Local Network access is off. Allow it in Settings ▸ LocationLoop."
+        case .localTunnel:
+            message = "The local tunnel did not start."
+        case .tunnel:
+            message = "No connection to this iPhone's developer services. Wi-Fi must be joined to connect."
+        case .ddiDownload, .ddiConsent:
+            message = "The Developer Disk Image could not be downloaded."
+        case .ddiInstall, .ddiQuery:
+            message = "The Developer Disk Image could not be installed. A new iOS version may need a newer image."
+        case .locationService, .setLocation, .clearLocation, .notConnected, .other:
+            message = "The location service did not answer."
+        }
+        isFinal = final
+        needsTakeover = takeover
+    }
+}

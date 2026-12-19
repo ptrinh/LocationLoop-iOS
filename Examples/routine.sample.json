@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "seed": 8472615,
+  "timeZone": "Asia/Ho_Chi_Minh",
+  "home": "home",
+  "vehicle": "motorbike",
+  "walkUpToMeters": 500,
+  "bedtimeMinute": 1350,
+  "bedtimeJitterMinutes": 30,
+  "places": [
+    { "id": "home", "name": "Home", "kind": "home", "latitude": 21.0318, "longitude": 105.8215, "radiusMeters": 12 },
+    { "id": "work", "name": "Office", "kind": "work", "latitude": 21.0321, "longitude": 105.8127, "radiusMeters": 25 },
+    { "id": "cafe-a", "name": "Café Ngọc Khánh", "kind": "cafe", "latitude": 21.0282, "longitude": 105.8125, "radiusMeters": 8 },
+    { "id": "cafe-b", "name": "Café Giảng Võ", "kind": "cafe", "latitude": 21.0262, "longitude": 105.8212, "radiusMeters": 8 },
+    { "id": "lunch", "name": "Lunch", "kind": "food", "latitude": 21.0352, "longitude": 105.8105, "radiusMeters": 8 },
+    { "id": "gym", "name": "Gym", "kind": "gym", "latitude": 21.0336, "longitude": 105.8082, "radiusMeters": 15 },
+    { "id": "shop", "name": "Shopping", "kind": "shop", "latitude": 21.0318, "longitude": 105.8146, "radiusMeters": 30 },
+    { "id": "park", "name": "Thủ Lệ Park", "kind": "park", "latitude": 21.0305, "longitude": 105.8060, "radiusMeters": 60 }
+  ],
+  "weekday": [
+    { "startMinute": 435, "jitterMinutes": 15, "candidates": ["cafe-a", "cafe-b"], "skipChance": 0.35 },
+    { "startMinute": 500, "jitterMinutes": 12, "candidates": ["work"], "skipChance": 0.04 },
+    { "startMinute": 725, "jitterMinutes": 10, "candidates": ["lunch"], "skipChance": 0.25 },
+    { "startMinute": 780, "jitterMinutes": 8, "candidates": ["work"], "skipChance": 0 },
+    { "startMinute": 1070, "jitterMinutes": 20, "candidates": ["gym", "shop", "park"], "skipChance": 0.4 },
+    { "startMinute": 1170, "jitterMinutes": 25, "candidates": ["home"], "skipChance": 0 }
+  ],
+  "weekend": [
+    { "startMinute": 525, "jitterMinutes": 30, "candidates": ["cafe-a", "cafe-b"], "skipChance": 0.2 },
+    { "startMinute": 630, "jitterMinutes": 30, "candidates": ["park", "shop"], "skipChance": 0.4 },
+    { "startMinute": 735, "jitterMinutes": 20, "candidates": ["home"], "skipChance": 0.3 },
+    { "startMinute": 990, "jitterMinutes": 40, "candidates": ["shop", "park", "cafe-a"], "skipChance": 0.4 },
+    { "startMinute": 1140, "jitterMinutes": 30, "candidates": ["lunch"], "skipChance": 0.5 },
+    { "startMinute": 1245, "jitterMinutes": 30, "candidates": ["home"], "skipChance": 0 }
+  ]
+}

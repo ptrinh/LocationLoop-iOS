@@ -1,0 +1,2 @@
+// Signing team stays local: put DEVELOPMENT_TEAM = <TEAM_ID> into Config/Local.xcconfig
+#include? "Local.xcconfig"

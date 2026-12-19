@@ -1,0 +1,35 @@
+# Xcode
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+.build/
+*.ipa
+*.xcarchive
+
+# Build inputs fetched or generated locally
+Frameworks/
+vendor/
+Config/Local.xcconfig
+
+# Other projects cloned for reading, never part of this repository
+reference/
+
+# Secrets: pairing files and signing material
+*.p8
+*.p12
+*.mobileprovision
+*.mobiledevicepairing
+*.mobiledevicepair
+*.plist
+!LocationLoop/Info.plist
+!LocationLoopTunnel/Info.plist
+
+# The owner's own routine and routes; the repository ships Examples/routine.sample.json only
+routine.json
+routes.json
+*.local.json
+
+*.log
+.DS_Store
