@@ -1,0 +1,99 @@
+name: ipa
+
+# Builds a development-signed .ipa for the owner's registered devices.
+# Run by hand only. Needs the "signing" environment with these secrets:
+#   ASC_KEY_P8        App Store Connect API key (.p8 contents)
+#   ASC_KEY_ID        its key id
+#   ASC_ISSUER_ID     its issuer id
+#   DEVELOPMENT_TEAM  Apple developer team id
+# The .ipa embeds a provisioning profile that lists the team's device ids, and artifacts of
+# a public repository can be downloaded by anyone signed in, so the artifact is encrypted
+# with the API key file as the passphrase. To open it:
+#   openssl enc -d -aes-256-cbc -pbkdf2 -pass file:AuthKey.p8 -in LocationLoop.ipa.enc -out LocationLoop.ipa
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    environment: signing
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch IDevice.xcframework
+        run: tools/fetch-vendor.sh
+
+      - name: Generate project
+        env:
+          DEVELOPMENT_TEAM: ${{ secrets.DEVELOPMENT_TEAM }}
+        run: |
+          printf 'DEVELOPMENT_TEAM = %s\n' "$DEVELOPMENT_TEAM" > Config/Local.xcconfig
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+
+      - name: Write API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          umask 077
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+
+      - name: Archive
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          xcodebuild archive -project LocationLoop.xcodeproj -scheme LocationLoop \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            -archivePath "$RUNNER_TEMP/LocationLoop.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            | grep -E "error|warning: .*[Pp]rovision|ARCHIVE" || true
+          test -d "$RUNNER_TEMP/LocationLoop.xcarchive"
+
+      - name: Export
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          DEVELOPMENT_TEAM: ${{ secrets.DEVELOPMENT_TEAM }}
+        run: |
+          set -o pipefail
+          opts="$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c 'Add :method string debugging' \
+            -c 'Add :signingStyle string automatic' \
+            -c "Add :teamID string $DEVELOPMENT_TEAM" \
+            -c 'Add :compileBitcode bool false' "$opts"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/LocationLoop.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$opts" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            | grep -E "error|EXPORT" || true
+          test -f "$RUNNER_TEMP/export/LocationLoop.ipa"
+
+      - name: Encrypt
+        run: |
+          mkdir out
+          /usr/bin/openssl enc -aes-256-cbc -pbkdf2 -salt -pass "file:$RUNNER_TEMP/AuthKey.p8" \
+            -in "$RUNNER_TEMP/export/LocationLoop.ipa" -out out/LocationLoop.ipa.enc
+          shasum -a 256 "$RUNNER_TEMP/export/LocationLoop.ipa" | cut -d' ' -f1 > out/LocationLoop.ipa.sha256
+
+      - name: Remove API key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LocationLoop-ipa
+          path: out/
+          retention-days: 14
+          if-no-files-found: error
