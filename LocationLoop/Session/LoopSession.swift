@@ -75,6 +75,7 @@ final class LoopSession: ObservableObject {
         needsTakeover = false
         staleSimulation = false
         UserDefaults.standard.set(true, forKey: SettingsKey.wasRunning)
+        Notifier.disarmGone()
         if byOwner {
             tunnel.allowCreate = true
             tunnel.allowTakeover = true
@@ -96,6 +97,7 @@ final class LoopSession: ObservableObject {
         UserDefaults.standard.set(false, forKey: SettingsKey.wasRunning)
         keepAlive.stop()
         Notifier.clear()
+        Notifier.disarmGone()
         state = .idle
         fix = nil
         needsTakeover = false
@@ -192,6 +194,7 @@ final class LoopSession: ObservableObject {
                 state = .running
                 let stay = UserDefaults.standard.double(forKey: SettingsKey.stayInterval)
                 let wait = Cadence.interval(for: fix, stay: stay)
+                Notifier.armGone(coveringPause: wait.seconds + wait.tolerance)
                 await pause(wait.seconds, tolerance: wait.tolerance)
             } catch is CancellationError {
                 return
@@ -206,6 +209,8 @@ final class LoopSession: ObservableObject {
                 // A single miss is often a network change; the owner is told once it lasts.
                 if failures == 3 { Notifier.realLocationVisible(reason: failure.message) }
                 let delay = failure.needsTakeover ? 60 : Cadence.retryDelay(failures: failures)
+                // Still alive, only not connected: that has its own notification.
+                Notifier.armGone(coveringPause: delay * 4 / 3)
                 await pause(delay, tolerance: delay / 3)
             }
         }
@@ -217,6 +222,7 @@ final class LoopSession: ObservableObject {
         generation += 1
         UserDefaults.standard.set(false, forKey: SettingsKey.wasRunning)
         keepAlive.stop()
+        Notifier.disarmGone()
         fix = nil
         state = .failed(message)
         staleSimulation = UserDefaults.standard.bool(forKey: SettingsKey.simulated)
@@ -379,6 +385,12 @@ final class LoopSession: ObservableObject {
     private func tunnelDropped(removed: Bool) {
         guard state.isOn else { return }
         write(removed ? "VPN configuration removed" : "local tunnel stopped")
+        // Told at once; taken back if the next attempt connects again.
+        if UIApplication.shared.applicationState != .active {
+            Notifier.realLocationVisible(reason: removed
+                ? "the VPN configuration was removed."
+                : "the VPN was turned off or another VPN took over.")
+        }
         // The connection inside the tunnel is gone with it.
         link.release()
         link = DeviceLink()

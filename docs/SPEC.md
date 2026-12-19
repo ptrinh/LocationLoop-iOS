@@ -291,6 +291,16 @@ vehicle trip is in progress the threshold is 400 m to allow for the gap between 
 There is no way to block the real location while disconnected. The app can only shorten
 the gap and tell the user.
 
+### Notifications when the loop ends
+
+- **Connection lost** (the app is alive): after three failed attempts, or at once when the
+  VPN is turned off, replaced by another VPN or its configuration is removed. Taken back
+  when the loop reconnects.
+- **App gone** (ended, crashed or suspended): the app cannot report its own end, so while
+  the loop runs it keeps a local notification scheduled about 2.5 minutes after its next
+  planned wakeup and moves it on at every wakeup. Stop removes it. When the app is gone the
+  notification comes due by itself.
+
 ## 8. Battery budget
 
 No figures were published by comparable tools, so these are targets to verify by
