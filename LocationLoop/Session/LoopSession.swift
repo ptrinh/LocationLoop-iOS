@@ -44,7 +44,7 @@ final class LoopSession: ObservableObject {
     private var link = DeviceLink()
     private let tunnel = LoopbackTunnel()
     private let keepAlive = KeepAlive()
-    private var persona: Persona?
+    private var guide: Guide?
     private var task: Task<Void, Never>?
     private var sleeper: Task<Void, Never>?
     /// Counts starts and stops, so work begun before the last one steps aside.
@@ -67,9 +67,9 @@ final class LoopSession: ObservableObject {
     // MARK: - Control
 
     /// `byOwner`: a tap, which also agrees to add the VPN configuration or to switch back to it.
-    func start(_ persona: Persona, byOwner: Bool) {
-        guard !state.isOn else { return update(persona) }
-        self.persona = persona
+    func start(_ guide: Guide, byOwner: Bool) {
+        guard !state.isOn else { return update(guide) }
+        self.guide = guide
         generation += 1
         failures = 0
         needsTakeover = false
@@ -152,9 +152,9 @@ final class LoopSession: ObservableObject {
 
     /// The routine changed: the next send uses it. A routine that is invalid for a moment
     /// while it is being edited changes nothing; the loop goes on with the last valid one.
-    func update(_ persona: Persona?) {
-        guard let persona else { return }
-        self.persona = persona
+    func update(_ guide: Guide?) {
+        guard let guide else { return }
+        self.guide = guide
         sleeper?.cancel()
     }
 
@@ -176,7 +176,7 @@ final class LoopSession: ObservableObject {
 
     private func run(_ started: Int) async {
         while !Task.isCancelled, started == generation {
-            guard let persona, let fix = persona.fix(at: Date()) else {
+            guard let guide, let fix = guide.fix(at: Date()) else {
                 return halt("The routine has no home.", started)
             }
             do {

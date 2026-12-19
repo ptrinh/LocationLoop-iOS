@@ -16,6 +16,8 @@ struct MainView: View {
     enum Placing: Equatable {
         case new
         case move(String)
+        /// Where to be in manual mode.
+        case manual
     }
 
     @State private var camera: MapCameraPosition = .automatic
@@ -90,11 +92,11 @@ struct MainView: View {
     /// What the dot shows: the position last sent, or where the person would be right now.
     private var shown: Fix? {
         if session.state.isOn, let fix = session.fix { return fix }
-        return store.persona?.fix(at: now)
+        return store.guide?.fix(at: now)
     }
 
     private var todaysPaths: [[CLLocationCoordinate2D]] {
-        guard let plan = store.persona?.plan(for: now) else { return [] }
+        guard store.mode == .autopilot, let plan = store.persona?.plan(for: now) else { return [] }
         return plan.segments.compactMap { segment in
             guard case .travel(let trip, _, _) = segment.kind else { return nil }
             return trip.path.points.map(\.location)
@@ -119,6 +121,11 @@ struct MainView: View {
 
     private var statusPanel: some View {
         VStack(spacing: 14) {
+            Picker("Mode", selection: $store.mode) {
+                ForEach(PilotMode.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: status.symbol)
                     .font(.title2)
@@ -139,6 +146,28 @@ struct MainView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
+            if store.mode == .manual {
+                Menu {
+                    ForEach(store.routine.places) { place in
+                        Button {
+                            store.setManual(place.coordinate, placeID: place.id)
+                        } label: {
+                            if store.manualPlaceID == place.id {
+                                Label(place.name, systemImage: "checkmark")
+                            } else {
+                                Text(place.name)
+                            }
+                        }
+                    }
+                    Divider()
+                    Button { begin(.manual) } label: { Label("Choose on the map", systemImage: "scope") }
+                } label: {
+                    Label("Set location", systemImage: "mappin.and.ellipse")
+                        .frame(maxWidth: .infinity, minHeight: 30)
+                }
+                .buttonStyle(.bordered)
+            }
+
             Button(action: toggle) {
                 Text(session.state.isOn ? "Stop" : "Start")
                     .font(.headline)
@@ -148,7 +177,7 @@ struct MainView: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(session.state.isOn ? Color(.systemGray) : Color.accentColor)
-            .disabled(!session.state.isOn && store.persona == nil)
+            .disabled(!session.state.isOn && store.guide == nil)
 
             HStack(spacing: 0) {
                 panelButton(.today, "Today", "calendar.day.timeline.left")
@@ -178,7 +207,7 @@ struct MainView: View {
     private var status: (symbol: String, tint: Color, title: String, detail: String) {
         switch session.state {
         case .idle:
-            if let problem = store.problem {
+            if let problem = store.startProblem {
                 return ("exclamationmark.circle", .orange, "Not ready", problem)
             }
             return ("pause.circle", .secondary, "Loop is off", "Your real location is visible. \(whereabouts(shown, preview: true))")
@@ -201,6 +230,9 @@ struct MainView: View {
         if let id = fix.destinationID, let place = store.routine.place(id) {
             return preview ? "The loop would be on the way to \(place.name)." : "On the way to \(place.name)"
         }
+        if store.mode == .manual {
+            return preview ? "The loop would be at the spot you chose." : "At the spot you chose"
+        }
         return ""
     }
 
@@ -213,10 +245,10 @@ struct MainView: View {
     private func toggle() {
         if session.state.isOn {
             Task { await session.stop() }
-        } else if let persona = store.persona {
+        } else if let guide = store.guide {
             // Trips are straight lines until their streets are known; fetch what is missing.
-            if store.missingRoutes > 0 { store.fetchRoutes() }
-            session.start(persona, byOwner: true)
+            if store.mode == .autopilot, store.missingRoutes > 0 { store.fetchRoutes() }
+            session.start(guide, byOwner: true)
         }
     }
 
@@ -264,14 +296,17 @@ struct MainView: View {
 
     private var placingBar: some View {
         VStack(spacing: 12) {
-            Text(placing == .new ? "Move the map until the cross is on the place." : "Move the map to the new spot.")
+            Text(placing == .new ? "Move the map until the cross is on the place."
+                 : placing == .manual ? "Move the map until the cross is where you want to be."
+                 : "Move the map to the new spot.")
                 .font(.subheadline)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 12) {
                 Button("Cancel") { placing = nil }
                     .buttonStyle(.bordered)
                     .frame(maxWidth: .infinity)
-                Button(placing == .new ? "Add place here" : "Move here", action: confirmPlacing)
+                Button(placing == .new ? "Add place here" : placing == .manual ? "Be here" : "Move here",
+                       action: confirmPlacing)
                     .buttonStyle(.borderedProminent)
                     .frame(maxWidth: .infinity)
                     .disabled(region == nil)
@@ -298,6 +333,8 @@ struct MainView: View {
             place.longitude = center.longitude
             store.update(place)
             edited = place
+        case .manual:
+            store.setManual(Coordinate(center))
         }
     }
 

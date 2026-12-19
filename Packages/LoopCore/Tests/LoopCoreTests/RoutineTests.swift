@@ -190,6 +190,29 @@ final class RoutineTests: XCTestCase {
         XCTAssertGreaterThan(farthest, 20, "a 50 m setting should wander well away from the spot")
     }
 
+    func testManualSpotHoldsItsPlace() throws {
+        let center = Coordinate(latitude: 21.0312, longitude: 105.8189)
+        let spot = ManualSpot(coordinate: center, placeID: "cafe", seed: 7, driftMeters: 30)
+        let start = date("2026-12-14T03:00:00Z")
+        var previous = spot.fix(at: start)
+        var farthest = 0.0
+        for second in 1...7_200 {
+            let moment = start.addingTimeInterval(Double(second))
+            let fix = spot.fix(at: moment)
+            XCTAssertEqual(fix, spot.fix(at: moment))
+            XCTAssertFalse(fix.isMoving)
+            XCTAssertEqual(fix.placeID, "cafe")
+            let off = fix.coordinate.distance(to: center)
+            XCTAssertLessThan(off, 35, "strayed \(off) m")
+            XCTAssertLessThan(fix.coordinate.distance(to: previous.coordinate), 2)
+            farthest = max(farthest, off)
+            previous = fix
+        }
+        XCTAssertGreaterThan(farthest, 8)
+        XCTAssertEqual(Cadence.interval(for: previous).seconds, Cadence.defaultStay)
+        XCTAssertNotNil(Guide.manual(spot).fix(at: start))
+    }
+
     func testStaysInsideThePlace() throws {
         let routine = try sample()
         let persona = Persona(routine: routine, routes: routes(for: routine))

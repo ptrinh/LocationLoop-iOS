@@ -189,6 +189,14 @@ The drift imitates an indoor receiver and may leave the place's radius. It moves
 point only: the simulation channel takes latitude and longitude and nothing else, so the
 accuracy circle Find My draws cannot be set. There is no drift on the road.
 
+### 5.4a Manual mode
+
+The main screen switches between **Autopilot** (the routine above) and **Manual**. In manual
+mode the owner sets the location, from the list of places or by choosing a point on the map,
+and the loop holds it with the staying jitter and drift until another is chosen. Choosing a
+new location while the loop runs moves the position there at once: a jump, which the owner
+asked for. The mode and the chosen spot are kept across launches.
+
 ### 5.5 Output
 
 ```swift

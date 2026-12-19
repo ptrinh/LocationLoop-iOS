@@ -2,6 +2,12 @@ import Foundation
 import LoopCore
 import MapKit
 
+enum PilotMode: String, CaseIterable, Identifiable {
+    case autopilot, manual
+    var id: String { rawValue }
+    var label: String { self == .autopilot ? "Autopilot" : "Manual" }
+}
+
 /// The routine and its routes on this device. Both live in Application Support and are never
 /// part of the repository.
 @MainActor
@@ -11,6 +17,18 @@ final class RoutineStore: ObservableObject {
     /// Why the routine cannot run, in words for the owner; nil when it can.
     @Published private(set) var problem: String?
     @Published private(set) var persona: Persona?
+    /// Autopilot follows the routine; manual holds the spot the owner chose.
+    @Published var mode: PilotMode {
+        didSet {
+            guard mode != oldValue else { return }
+            UserDefaults.standard.set(mode.rawValue, forKey: SettingsKey.pilotMode)
+            rebuildGuide()
+        }
+    }
+    @Published private(set) var manualCoordinate: Coordinate?
+    @Published private(set) var manualPlaceID: String?
+    /// What the loop sends from in the current mode; nil while that mode cannot run.
+    @Published private(set) var guide: Guide?
     /// Routes fetched and still to fetch while a fetch runs.
     @Published private(set) var fetching: (done: Int, total: Int)?
     @Published private(set) var fetchError: String?
@@ -30,6 +48,13 @@ final class RoutineStore: ObservableObject {
             routine = stored
         } else {
             routine = .empty(seed: UInt64.random(in: 1...9_999_999), timeZone: TimeZone.current.identifier)
+        }
+        let defaults = UserDefaults.standard
+        mode = PilotMode(rawValue: defaults.string(forKey: SettingsKey.pilotMode) ?? "") ?? .autopilot
+        if defaults.object(forKey: SettingsKey.manualLatitude) != nil {
+            manualCoordinate = Coordinate(latitude: defaults.double(forKey: SettingsKey.manualLatitude),
+                                          longitude: defaults.double(forKey: SettingsKey.manualLongitude))
+            manualPlaceID = defaults.string(forKey: SettingsKey.manualPlace)
         }
         routes = (try? Data(contentsOf: Self.routesURL)).flatMap { try? decoder.decode(RouteBook.self, from: $0) }
             ?? RouteBook()
@@ -64,6 +89,38 @@ final class RoutineStore: ObservableObject {
             problem = routine.places.isEmpty ? "Add your places to begin." : "\(error)"
             persona = nil
         }
+        rebuildGuide()
+    }
+
+    private func rebuildGuide() {
+        switch mode {
+        case .autopilot:
+            guide = persona.map(Guide.autopilot)
+        case .manual:
+            guide = manualCoordinate.map {
+                .manual(ManualSpot(coordinate: $0, placeID: manualPlaceID, seed: routine.seed,
+                                   driftMeters: UserDefaults.standard.double(forKey: SettingsKey.driftMeters)))
+            }
+        }
+    }
+
+    /// Why Start cannot be used in the current mode; nil when it can.
+    var startProblem: String? {
+        switch mode {
+        case .autopilot: return problem
+        case .manual: return manualCoordinate == nil ? "Choose where to be with Set location." : nil
+        }
+    }
+
+    /// The owner's choice in manual mode: a place of the routine, or any point.
+    func setManual(_ coordinate: Coordinate, placeID: String? = nil) {
+        manualCoordinate = coordinate
+        manualPlaceID = placeID
+        let defaults = UserDefaults.standard
+        defaults.set(coordinate.latitude, forKey: SettingsKey.manualLatitude)
+        defaults.set(coordinate.longitude, forKey: SettingsKey.manualLongitude)
+        defaults.set(placeID, forKey: SettingsKey.manualPlace)
+        rebuildGuide()
     }
 
     private func save<T: Encodable>(_ value: T, to url: URL) {

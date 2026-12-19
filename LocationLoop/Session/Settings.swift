@@ -11,6 +11,11 @@ enum SettingsKey {
     static let driftMeters = "driftMeters"
     /// A simulated position was sent and not yet cleared; survives the app being ended.
     static let simulated = "locationSimulated"
+    /// "autopilot" follows the routine, "manual" holds the spot the owner chose.
+    static let pilotMode = "pilotMode"
+    static let manualLatitude = "manualLatitude"
+    static let manualLongitude = "manualLongitude"
+    static let manualPlace = "manualPlace"
     /// The loop was on when the app last ran; it starts again by itself.
     static let wasRunning = "loopWasRunning"
 }
