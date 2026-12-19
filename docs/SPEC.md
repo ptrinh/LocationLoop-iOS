@@ -26,8 +26,8 @@ certificate and is not meant for the App Store.
 - Spoofing anything but Core Location: motion and step data, IP address, Wi-Fi and
   cell information, and time zone are untouched.
 - Other devices on the same Apple Account. They keep reporting their own location.
-- Hiding the tool from the device owner or from iOS. The VPN icon and the background
-  location indicator stay visible.
+- Hiding the tool from the device owner or from iOS. The VPN icon stays visible, and so does
+  the blue location pill unless the owner grants "Always" location access.
 - Windows, Android, Mac or server-side variants.
 
 ## 2. Constraints from iOS
@@ -270,6 +270,9 @@ segment boundary so a departure is never late by a whole staying interval.
   `pausesLocationUpdatesAutomatically = false`. This keeps the process running without
   playing audio. Because the system reports the simulated location, the manager is
   nearly silent while the simulation holds.
+- The app asks to upgrade location access to "Always" and sets
+  `showsBackgroundLocationIndicator = false`: iOS then shows no blue pill in the status bar.
+  With "While Using" the pill cannot be hidden.
 - No silent-audio keep-alive.
 
 ### 7.5 Watchdog

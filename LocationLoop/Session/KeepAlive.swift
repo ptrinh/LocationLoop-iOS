@@ -5,6 +5,8 @@ import Foundation
 /// Runs coarse location updates so iOS keeps the app (and the DVT channel) alive
 /// in the background. A fix is only compared with the simulated location, never stored:
 /// one far from it means something reset the simulation.
+/// With "Always" permission iOS shows no blue pill for these updates; with "While Using"
+/// it always does. So the upgrade to Always is asked for once the first permission is given.
 /// No CLBackgroundActivitySession: its system assertion can outlive the process, which
 /// leaves the blue indicator on screen until the device restarts.
 final class KeepAlive: NSObject, CLLocationManagerDelegate {
@@ -25,7 +27,8 @@ final class KeepAlive: NSObject, CLLocationManagerDelegate {
         // Quiet while the simulated location holds; a jump back to the real one reports.
         manager.distanceFilter = Self.jump
         manager.pausesLocationUpdatesAutomatically = false
-        manager.showsBackgroundLocationIndicator = true
+        // Only has an effect with Always permission.
+        manager.showsBackgroundLocationIndicator = false
         // Stop updates the system may have resumed from a previous run.
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
@@ -62,6 +65,8 @@ final class KeepAlive: NSObject, CLLocationManagerDelegate {
 
     private func begin() {
         onDeniedChange?(false)
+        // iOS shows this upgrade prompt once; later calls do nothing.
+        if manager.authorizationStatus == .authorizedWhenInUse { manager.requestAlwaysAuthorization() }
         manager.allowsBackgroundLocationUpdates = true
         manager.startUpdatingLocation()
         onStatus?("keep-alive on")

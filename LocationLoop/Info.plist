@@ -34,6 +34,8 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Finds the Remote Pairing service of this iPhone to open the connection the simulation needs.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>With Always, the loop keeps running in the background without the blue location pill in the status bar. The location is only compared with the simulated one, never stored.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Shows on the map the location the phone reports, keeps the loop running in the background and notices when iOS has reset the simulated location, so it can be set again.</string>
 	<key>UIApplicationSceneManifest</key>
