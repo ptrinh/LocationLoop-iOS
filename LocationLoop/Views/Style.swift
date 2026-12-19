@@ -75,6 +75,36 @@ struct PlaceBadge: View {
 }
 
 /// The simulated person on the map: solid while the loop sends, hollow as a preview.
+/// Where iOS says the phone is right now, with rings going out like a live location.
+/// Green while the loop holds a simulated location, red while the real one shows.
+struct LiveDot: View {
+    let simulated: Bool
+    @State private var pulse = false
+    private var tint: Color { simulated ? .green : .red }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<2, id: \.self) { ring in
+                Circle()
+                    .fill(tint.opacity(0.3))
+                    .overlay(Circle().stroke(tint.opacity(0.8), lineWidth: 2))
+                    .frame(width: 72, height: 72)
+                    .scaleEffect(pulse ? 1 : 0.25)
+                    .opacity(pulse ? 0 : 1)
+                    .animation(reduceMotion ? nil
+                               : .easeOut(duration: 2.2).repeatForever(autoreverses: false).delay(Double(ring) * 1.1),
+                               value: pulse)
+            }
+            Circle().fill(Color.white).frame(width: 20, height: 20).shadow(radius: 2)
+            Circle().fill(tint).frame(width: 14, height: 14)
+        }
+        .onAppear { pulse = true }
+        .accessibilityLabel(simulated ? "Location the phone reports now, simulated"
+                                      : "Location the phone reports now, real")
+    }
+}
+
 struct PersonaDot: View {
     let live: Bool
 

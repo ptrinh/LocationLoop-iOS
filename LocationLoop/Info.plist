@@ -35,7 +35,7 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Finds the Remote Pairing service of this iPhone to open the connection the simulation needs.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Keeps the loop running in the background and notices when iOS has reset the simulated location, so it can be set again.</string>
+	<string>Shows on the map the location the phone reports, keeps the loop running in the background and notices when iOS has reset the simulated location, so it can be set again.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -6,6 +6,7 @@ import SwiftUI
 struct MainView: View {
     @EnvironmentObject private var store: RoutineStore
     @EnvironmentObject private var session: LoopSession
+    @StateObject private var systemLocation = SystemLocation()
 
     enum Panel: String, Identifiable {
         case today, places, schedule, setup
@@ -49,6 +50,10 @@ struct MainView: View {
                     PersonaDot(live: session.state == .running)
                 }
             }
+            // On top: what iOS reports now, simulated or real.
+            if let live = systemLocation.coordinate, placing == nil {
+                Annotation("", coordinate: live, anchor: .center) { LiveDot(simulated: session.state == .running) }
+            }
         }
         .onMapCameraChange(frequency: .onEnd) { context in region = context.region }
         .overlay { if placing != nil { crosshair } }
@@ -59,6 +64,7 @@ struct MainView: View {
         // The clock for the dot and the "sent ... ago" text runs only while the screen shows the
         // app: in the background it would wake the app every 2 s for nothing.
         .task(id: scenePhase) {
+            systemLocation.watch(scenePhase == .active)
             guard scenePhase == .active else { return }
             while !Task.isCancelled {
                 now = Date()
