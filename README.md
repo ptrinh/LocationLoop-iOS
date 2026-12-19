@@ -23,7 +23,7 @@ simulator. It has not been run on a real iPhone yet. See [docs/SPEC.md](docs/SPE
 - Trips follow streets from Apple Maps at walking or motorbike speed, slow down in
   corners and stop now and then. While staying, the position drifts a few meters.
 - The app holds iOS's own developer location-simulation channel open through a local
-  loopback tunnel. While staying it sends a position every 45 s, on the way every 3–5 s.
+  loopback tunnel. While staying it sends a position every 60 s, on the way every 4–8 s.
 
 ## Limits you should know
 

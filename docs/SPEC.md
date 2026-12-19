@@ -255,9 +255,9 @@ loop:
 
 | State | Interval | Timer tolerance |
 | --- | --- | --- |
-| staying | 45 s (setting: 20–90 s) | one third |
-| walking | 5 s | 1 s |
-| vehicle | 3 s | 0.5 s |
+| staying | 60 s (setting: 20–300 s) | one third |
+| walking | 8 s | 2 s |
+| vehicle | 4 s | 1 s |
 | reconnecting | 3 s doubling to 60 s | one third |
 
 A wide tolerance lets iOS coalesce the wakeup with others. The loop wakes early at a
@@ -296,8 +296,9 @@ the gap and tell the user.
 No figures were published by comparable tools, so these are targets to verify by
 measurement (§10), not claims.
 
-- Staying (most of the day): one send per 45 s, one coalesced timer, no GPS, no audio.
-- Moving: one send per 3–5 s for the length of the trip, typically under an hour a day.
+- Staying (most of the day): one send per 60 s, one coalesced timer, no GPS, no audio.
+- The screen clock (dot, "sent ... ago") stops while the app is not in front.
+- Moving: one send per 4–8 s for the length of the trip, typically under an hour a day.
 - Target: under 3 % of battery per 24 h attributed to LocationLoop in Settings ▸ Battery
   on the test device.
 

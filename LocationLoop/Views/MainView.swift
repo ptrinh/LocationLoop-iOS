@@ -30,7 +30,7 @@ struct MainView: View {
     @State private var now = Date()
     @State private var didFrame = false
 
-    private let ticker = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Map(position: $camera) {
@@ -56,7 +56,15 @@ struct MainView: View {
         .safeAreaInset(edge: .bottom) {
             if placing != nil { placingBar } else { statusPanel }
         }
-        .onReceive(ticker) { now = $0 }
+        // The clock for the dot and the "sent ... ago" text runs only while the screen shows the
+        // app: in the background it would wake the app every 2 s for nothing.
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                now = Date()
+                try? await Task.sleep(for: .seconds(2), tolerance: .seconds(0.5))
+            }
+        }
         .onAppear {
             frameOnce()
             #if DEBUG

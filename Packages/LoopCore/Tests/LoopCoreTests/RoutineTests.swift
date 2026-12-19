@@ -261,18 +261,18 @@ final class RoutineTests: XCTestCase {
     func testCadence() {
         var fix = Fix(coordinate: Coordinate(latitude: 0, longitude: 0), isMoving: false, speed: 0, mode: nil,
                       placeID: "home", destinationID: nil, untilChange: 3600)
-        XCTAssertEqual(Cadence.interval(for: fix).seconds, 45)
-        XCTAssertEqual(Cadence.interval(for: fix, stay: 500).seconds, 90)
+        XCTAssertEqual(Cadence.interval(for: fix).seconds, 60)
+        XCTAssertEqual(Cadence.interval(for: fix, stay: 500).seconds, 300)
         fix.untilChange = 10
         XCTAssertEqual(Cadence.interval(for: fix).seconds, 10.2, accuracy: 1e-9)
         fix.untilChange = 0
         XCTAssertEqual(Cadence.interval(for: fix).seconds, 1)
         fix = Fix(coordinate: fix.coordinate, isMoving: true, speed: 6, mode: .motorbike, placeID: nil,
                   destinationID: "work", untilChange: 300)
-        XCTAssertEqual(Cadence.interval(for: fix).seconds, 3)
+        XCTAssertEqual(Cadence.interval(for: fix).seconds, 4)
         XCTAssertEqual(Cadence.jumpThreshold(for: fix), 400)
         fix.mode = .walk
-        XCTAssertEqual(Cadence.interval(for: fix).seconds, 5)
+        XCTAssertEqual(Cadence.interval(for: fix).seconds, 8)
         XCTAssertEqual(Cadence.jumpThreshold(for: fix), 200)
         XCTAssertEqual([1, 2, 3, 4, 5, 6, 20].map(Cadence.retryDelay), [3, 6, 12, 24, 48, 60, 60])
     }

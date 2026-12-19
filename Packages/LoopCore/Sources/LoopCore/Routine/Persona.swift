@@ -132,8 +132,8 @@ public final class Persona: @unchecked Sendable {
 
 /// How often the position is sent. Sending is what costs battery, so it follows what the person does.
 public enum Cadence {
-    public static let stayRange = 20.0...90.0
-    public static let defaultStay = 45.0
+    public static let stayRange = 20.0...300.0
+    public static let defaultStay = 60.0
 
     public static func interval(for fix: Fix, stay: Double = defaultStay) -> (seconds: Double, tolerance: Double) {
         let base: Double, tolerance: Double
@@ -141,9 +141,9 @@ public enum Cadence {
             base = min(max(stay, stayRange.lowerBound), stayRange.upperBound)
             tolerance = base / 3
         } else if fix.mode == .walk {
-            (base, tolerance) = (5, 1)
+            (base, tolerance) = (8, 2)
         } else {
-            (base, tolerance) = (3, 0.5)
+            (base, tolerance) = (4, 1)
         }
         // Wake at the change, so a departure is not late by a whole staying interval.
         let untilChange = fix.untilChange + 0.2

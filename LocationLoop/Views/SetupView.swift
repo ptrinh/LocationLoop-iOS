@@ -115,7 +115,7 @@ struct SetupView: View {
         Section {
             VStack(alignment: .leading) {
                 Text("While staying, send every \(Int(stayInterval)) s")
-                Slider(value: $stayInterval, in: Cadence.stayRange, step: 5)
+                Slider(value: $stayInterval, in: Cadence.stayRange, step: 10)
                     .accessibilityLabel("Seconds between sends while staying")
             }
             VStack(alignment: .leading) {
@@ -136,7 +136,7 @@ struct SetupView: View {
         } header: {
             Text("Loop")
         } footer: {
-            Text("Longer saves battery. On the way the position is sent every 3 to 5 seconds regardless.")
+            Text("Longer saves battery. On the way the position is sent every 4 to 8 seconds regardless.")
         }
     }
 
