@@ -1,0 +1,66 @@
+name: release
+
+# Push a tag like v0.1.0 to build an unsigned .ipa and attach it to a GitHub release.
+# The .ipa carries no signature and no entitlements: sign it yourself, with a paid developer
+# team, giving the app and its tunnel extension the entitlement
+# com.apple.developer.networking.networkextension = [packet-tunnel-provider].
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unit tests (LoopCore)
+        working-directory: Packages/LoopCore
+        run: swift test
+
+      - name: Fetch IDevice.xcframework
+        run: tools/fetch-vendor.sh
+
+      - name: Generate project
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild build -project LocationLoop.xcodeproj -scheme LocationLoop \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tail -n 20
+
+      - name: Package
+        run: |
+          app=build/Build/Products/Release-iphoneos/LocationLoop.app
+          test -d "$app/PlugIns/LocationLoopTunnel.appex"
+          mkdir -p out/Payload
+          cp -R "$app" out/Payload/
+          (cd out && zip -qry "LocationLoop-${GITHUB_REF_NAME}-unsigned.ipa" Payload && rm -rf Payload)
+          (cd out && shasum -a 256 *.ipa > SHA256SUMS)
+          cat out/SHA256SUMS
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Unsigned build. It has no signature and no entitlements, so it does not install as it is.
+
+          Sign it yourself with a paid Apple developer team, and give both the app and its tunnel
+          extension the entitlement `com.apple.developer.networking.networkextension` =
+          `[packet-tunnel-provider]`. Building from source with your own team (see the README) is
+          the simpler way.
+
+          Needs iOS 17.4 or newer with Developer Mode on. Not tested beyond one device.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" out/*.ipa out/SHA256SUMS \
+            --title "LocationLoop ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
