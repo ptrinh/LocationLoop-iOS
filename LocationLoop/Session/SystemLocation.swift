@@ -28,6 +28,18 @@ final class SystemLocation: NSObject, ObservableObject, CLLocationManagerDelegat
         }
     }
 
+    /// After the simulation is cleared iOS can go on reporting the simulated spot until it has
+    /// a fresh fix of its own. Asking at the highest accuracy for a while brings that sooner.
+    func hurry(for seconds: Double = 90) {
+        manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+        manager.distanceFilter = kCLDistanceFilterNone
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            self?.manager.desiredAccuracy = kCLLocationAccuracyBest
+            self?.manager.distanceFilter = 2
+        }
+    }
+
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         Task { @MainActor in if self.watching { self.watch(true) } }
     }

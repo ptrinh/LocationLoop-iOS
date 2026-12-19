@@ -34,6 +34,8 @@ final class LoopSession: ObservableObject {
     /// The position last sent to the device.
     @Published private(set) var fix: Fix?
     @Published private(set) var lastSent: Date?
+    /// The simulated position when the loop last went off. iOS can go on reporting it for a while.
+    @Published private(set) var leftBehind: Coordinate?
     @Published private(set) var log: [LogLine] = []
     /// Another VPN is selected in Settings; switching back needs the owner's tap.
     @Published private(set) var needsTakeover = false
@@ -73,6 +75,7 @@ final class LoopSession: ObservableObject {
         generation += 1
         failures = 0
         needsTakeover = false
+        leftBehind = nil
         staleSimulation = false
         UserDefaults.standard.set(true, forKey: SettingsKey.wasRunning)
         Notifier.disarmGone()
@@ -99,6 +102,7 @@ final class LoopSession: ObservableObject {
         Notifier.clear()
         Notifier.disarmGone()
         state = .idle
+        leftBehind = fix?.coordinate
         fix = nil
         needsTakeover = false
         // Only an open channel can clear; with it closed, clear() has nothing to send.

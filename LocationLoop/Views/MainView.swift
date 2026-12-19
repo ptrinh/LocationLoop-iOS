@@ -224,6 +224,10 @@ struct MainView: View {
             if let problem = store.startProblem {
                 return ("exclamationmark.circle", .orange, "Not ready", problem)
             }
+            if stillAtSimulatedSpot {
+                return ("hourglass", .orange, "Loop is off — iOS still shows the simulated spot",
+                        "iOS keeps it until it has a fresh fix of its own, often a few minutes. Switching Location Services off and on in Settings forces it.")
+            }
             return ("pause.circle", .secondary, "Loop is off", "Your real location is visible. \(whereabouts(shown, preview: true))")
         case .connecting(let step):
             return ("arrow.triangle.2.circlepath", .accentColor, step, "Wi-Fi must be joined to connect.")
@@ -234,6 +238,12 @@ struct MainView: View {
         case .failed(let message):
             return ("xmark.octagon.fill", .red, "Stopped — real location visible", message)
         }
+    }
+
+    /// The loop is off, yet the phone still reports the place it last simulated.
+    private var stillAtSimulatedSpot: Bool {
+        guard let left = session.leftBehind, let live = systemLocation.coordinate else { return false }
+        return Coordinate(live).distance(to: left) < 80
     }
 
     private func whereabouts(_ fix: Fix?, preview: Bool) -> String {
@@ -258,6 +268,7 @@ struct MainView: View {
 
     private func toggle() {
         if session.state.isOn {
+            systemLocation.hurry()
             Task { await session.stop() }
         } else if let guide = store.guide {
             // Trips are straight lines until their streets are known; fetch what is missing.
