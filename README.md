@@ -9,6 +9,8 @@ jailbreak, no computer after setup. Two modes:
 - **Autopilot** follows a daily routine you describe (home, work, cafés), moving along real
   streets at walking or motorbike speed.
 
+<p align="center"><img src="docs/screenshot.png" width="300" alt="LocationLoop main screen with the sample routine around Kim Mã, Hanoi"></p>
+
 Early version, run on one iPhone so far. Details are in [docs/SPEC.md](docs/SPEC.md).
 
 ## Disclaimer
