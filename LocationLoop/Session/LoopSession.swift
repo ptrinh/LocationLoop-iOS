@@ -38,6 +38,8 @@ final class LoopSession: ObservableObject {
     /// Another VPN is selected in Settings; switching back needs the owner's tap.
     @Published private(set) var needsTakeover = false
     @Published private(set) var locationDenied = false
+    /// The loop is off but the device may still report a simulated position.
+    @Published private(set) var staleSimulation = UserDefaults.standard.bool(forKey: SettingsKey.simulated)
 
     private var link = DeviceLink()
     private let tunnel = LoopbackTunnel()
@@ -71,6 +73,7 @@ final class LoopSession: ObservableObject {
         generation += 1
         failures = 0
         needsTakeover = false
+        staleSimulation = false
         UserDefaults.standard.set(true, forKey: SettingsKey.wasRunning)
         if byOwner {
             tunnel.allowCreate = true
@@ -96,15 +99,55 @@ final class LoopSession: ObservableObject {
         state = .idle
         fix = nil
         needsTakeover = false
-        // Clearing restores the real location; closing alone would do the same a moment later.
-        if link.isStuck {
-            link.release()
-            link = DeviceLink()
+        // Only an open channel can clear; with it closed, clear() has nothing to send.
+        if !link.isStuck, link.isOpen, (try? await link.clear()) != nil {
+            markSimulated(false)
+            await tunnel.stop()
+            write("loop off, real location restored")
+        } else if UserDefaults.standard.bool(forKey: SettingsKey.simulated) {
+            write("loop off, connecting once more to restore the real location")
+            restoreRealLocation()
         } else {
-            try? await link.clear()
+            await link.close()
+            await tunnel.stop()
+            write("loop off")
         }
+    }
+
+    /// Connects only to clear a simulated position left behind, for example after the app was
+    /// ended while the loop was on.
+    func restoreRealLocation() {
+        guard !state.isOn else { return }
+        generation += 1
+        let started = generation
+        state = .connecting("Restoring the real location")
+        task = Task { [weak self] in await self?.restore(started) }
+    }
+
+    private func restore(_ started: Int) async {
+        do {
+            renewLinkIfStuck()
+            if !link.isOpen { try await reopen(started) }
+            try await link.clear()
+            guard started == generation else { return }
+            markSimulated(false)
+            write("real location restored")
+            state = .idle
+        } catch is CancellationError {
+            return
+        } catch {
+            guard started == generation else { return }
+            write("restore failed: \(error.localizedDescription)")
+            staleSimulation = true
+            state = .failed("Could not restore the real location. Join Wi-Fi and try again in Setup, or restart the iPhone.")
+        }
+        await link.close()
         await tunnel.stop()
-        write("loop off, real location restored")
+    }
+
+    private func markSimulated(_ value: Bool) {
+        UserDefaults.standard.set(value, forKey: SettingsKey.simulated)
+        staleSimulation = value && !state.isOn
     }
 
     /// The routine changed: the next send uses it. A routine that is invalid for a moment
@@ -140,6 +183,7 @@ final class LoopSession: ObservableObject {
                 try await send(fix.coordinate, started)
                 guard started == generation else { return }
                 tunnel.beat()
+                UserDefaults.standard.set(true, forKey: SettingsKey.simulated)
                 if failures > 0 { write("reconnected") }
                 failures = 0
                 Notifier.clear()
@@ -175,6 +219,7 @@ final class LoopSession: ObservableObject {
         keepAlive.stop()
         fix = nil
         state = .failed(message)
+        staleSimulation = UserDefaults.standard.bool(forKey: SettingsKey.simulated)
         write("stopped: \(message)")
         if UIApplication.shared.applicationState != .active { Notifier.realLocationVisible(reason: message) }
         let old = link

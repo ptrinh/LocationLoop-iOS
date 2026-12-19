@@ -21,9 +21,13 @@ struct LocationLoopApp: App {
                 }
                 .task {
                     // The loop was on when the app last ended: carry on without a tap.
-                    guard UserDefaults.standard.bool(forKey: SettingsKey.wasRunning),
-                          let persona = store.persona, PairingStore.exists else { return }
-                    session.start(persona, byOwner: false)
+                    if UserDefaults.standard.bool(forKey: SettingsKey.wasRunning),
+                       let persona = store.persona, PairingStore.exists {
+                        session.start(persona, byOwner: false)
+                    } else if session.staleSimulation, PairingStore.exists {
+                        // Ended with the loop off but a simulated position still set: put the real one back.
+                        session.restoreRealLocation()
+                    }
                 }
         }
     }

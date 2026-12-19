@@ -9,6 +9,8 @@ enum SettingsKey {
     static let stayInterval = "stayInterval"
     /// Meters the reported position wanders while staying; 0 turns it off.
     static let driftMeters = "driftMeters"
+    /// A simulated position was sent and not yet cleared; survives the app being ended.
+    static let simulated = "locationSimulated"
     /// The loop was on when the app last ran; it starts again by itself.
     static let wasRunning = "loopWasRunning"
 }

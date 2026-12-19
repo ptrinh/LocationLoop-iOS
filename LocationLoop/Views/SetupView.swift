@@ -125,6 +125,9 @@ struct SetupView: View {
                 }
                 .accessibilityLabel("Meters the position wanders while staying")
             }
+            if session.staleSimulation {
+                Button("Restore the real location", action: session.restoreRealLocation)
+            }
             if session.locationDenied {
                 Label("Location access is off, so the loop stops soon after the app leaves the screen. Allow it in Settings ▸ LocationLoop.",
                       systemImage: "location.slash.fill")
