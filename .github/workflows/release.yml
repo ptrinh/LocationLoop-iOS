@@ -1,13 +1,15 @@
 name: release
 
-# Push a tag like v0.1.0 to build an unsigned .ipa and attach it to a GitHub release.
-# The .ipa carries no signature and no entitlements: sign it yourself, with a paid developer
-# team, giving the app and its tunnel extension the entitlement
-# com.apple.developer.networking.networkextension = [packet-tunnel-provider].
+# Push a tag like v0.1.0 to build an .ipa and attach it to a GitHub release.
+# The .ipa is signed ad hoc (no identity), only so that the app and its tunnel extension
+# carry their entitlements: a re-signing tool reads them from there. It does not install as
+# it is; sign it with a paid developer team.
+# Run by hand, it builds the same .ipa as a workflow artifact and publishes nothing.
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -38,27 +40,53 @@ jobs:
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tail -n 20
 
+      - name: Sign ad hoc, to embed the entitlements
+        run: |
+          app=build/Build/Products/Release-iphoneos/LocationLoop.app
+          appex="$app/PlugIns/LocationLoopTunnel.appex"
+          test -d "$appex"
+          # Inside out: nested code first, the app last.
+          find "$app" -depth \( -name '*.framework' -o -name '*.dylib' \) -print0 |
+            xargs -0 -I{} codesign --force --sign - {}
+          codesign --force --sign - --entitlements LocationLoopTunnel/LocationLoopTunnel.entitlements "$appex"
+          codesign --force --sign - --entitlements LocationLoop/LocationLoop.entitlements "$app"
+          for bundle in "$appex" "$app"; do
+            codesign -d --entitlements - --xml "$bundle" 2>/dev/null | grep -q packet-tunnel-provider
+          done
+          codesign --verify --deep --strict "$app"
+
       - name: Package
         run: |
           app=build/Build/Products/Release-iphoneos/LocationLoop.app
           test -d "$app/PlugIns/LocationLoopTunnel.appex"
           mkdir -p out/Payload
           cp -R "$app" out/Payload/
-          (cd out && zip -qry "LocationLoop-${GITHUB_REF_NAME}-unsigned.ipa" Payload && rm -rf Payload)
+          (cd out && zip -qry "LocationLoop-${GITHUB_REF_NAME//\//-}-unsigned.ipa" Payload && rm -rf Payload)
           (cd out && shasum -a 256 *.ipa > SHA256SUMS)
           cat out/SHA256SUMS
 
+      - name: Keep as an artifact (manual run)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocationLoop-unsigned-ipa
+          path: out/
+          retention-days: 7
+
       - name: Publish
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > notes.md <<'NOTES'
-          Unsigned build. It has no signature and no entitlements, so it does not install as it is.
+          Not signed with any identity, so it does not install as it is. Sign it yourself with a
+          paid Apple developer team: a free Apple ID cannot have the Network Extension entitlement
+          the app needs.
 
-          Sign it yourself with a paid Apple developer team, and give both the app and its tunnel
-          extension the entitlement `com.apple.developer.networking.networkextension` =
-          `[packet-tunnel-provider]`. Building from source with your own team (see the README) is
-          the simpler way.
+          The app and its tunnel extension carry the entitlement
+          `com.apple.developer.networking.networkextension` = `[packet-tunnel-provider]` (ad hoc
+          signature), for re-signing tools to pick up. Re-signing with Sideloadly or AltStore is
+          untested; building from source with your own team (see the README) is the known way.
 
           Needs iOS 17.4 or newer with Developer Mode on. Not tested beyond one device.
           NOTES
