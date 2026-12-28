@@ -69,6 +69,8 @@ If **Start** stops at the VPN step, the signature lacks the Network Extension en
   one or stay on the simulated one. Open the app to fix either.
 - Only the location changes. IP address, Wi-Fi, steps and your other devices do not.
 - Wi-Fi is needed to connect; cellular is fine afterwards.
+- The small red dot is the last real location the app saw, not where the phone is now: iOS
+  hides the real location from every app while the loop runs.
 - Battery use is not measured yet.
 
 ## Credits and licence

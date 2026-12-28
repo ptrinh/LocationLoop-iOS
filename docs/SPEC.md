@@ -323,7 +323,9 @@ stay alive at all. Not part of version 0.1.
 One screen with a map and three sheets.
 
 - **Map** — places, today's planned path, the simulated position, a status pill
-  (Idle, Connecting, At *place*, On the way to *place*, Reconnecting).
+  (Idle, Connecting, At *place*, On the way to *place*, Reconnecting). While the loop
+  runs, a small red dot marks the last real location the app saw, with its time. iOS gives
+  every app the simulated location then, so the dot does not follow the phone.
 - **Start / Stop** — Stop clears the simulation and restores the real location.
 - **Today** — the day plan as a timeline: stays and trips with times.
 - **Places** — add by long-press on the map or by search; edit name, kind and radius.
@@ -373,7 +375,8 @@ LocationLoop itself is MIT.
   excluded from backup, never logged.
 - `.gitignore` covers pairing files, the user's routine, the route book, signing
   settings and the vendor mirror.
-- The log never contains coordinates of the real location.
+- The log never contains coordinates of the real location. The last real location shown on
+  the map is kept in memory only.
 
 ## 13. Out of scope for 0.1, candidates for later
 

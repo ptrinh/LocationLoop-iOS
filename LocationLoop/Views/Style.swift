@@ -111,6 +111,20 @@ struct LiveDot: View {
     }
 }
 
+/// The last real location the app saw, shown while the loop holds a simulated one. It stands still:
+/// no waves, because it is not live.
+struct RealDot: View {
+    var body: some View {
+        Circle()
+            .fill(Color.red)
+            .frame(width: 11, height: 11)
+            .overlay(Circle().stroke(.white, lineWidth: 2))
+            .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
+            .allowsHitTesting(false)
+            .accessibilityLabel("Last real location the app saw")
+    }
+}
+
 struct PersonaDot: View {
     let live: Bool
 

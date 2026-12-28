@@ -50,6 +50,10 @@ struct MainView: View {
                     PersonaDot(live: session.state == .running)
                 }
             }
+            // Where the phone really was when the app last saw a real fix. Off the loop the live dot shows it.
+            if let real = systemLocation.lastReal, session.state == .running, placing == nil {
+                Annotation(realTitle(real.time), coordinate: real.coordinate, anchor: .center) { RealDot() }
+            }
             // On top: what iOS reports now, simulated or real.
             if let live = systemLocation.coordinate, placing == nil {
                 Annotation("", coordinate: live, anchor: .center) { LiveDot(simulated: session.state == .running) }
@@ -263,6 +267,11 @@ struct MainView: View {
             return preview ? "The loop would be at the spot you chose." : "At the spot you chose"
         }
         return ""
+    }
+
+    private func realTitle(_ time: Date) -> String {
+        let day: Date.FormatStyle.DateStyle = Calendar.current.isDateInToday(time) ? .omitted : .abbreviated
+        return "Real location, \(time.formatted(date: day, time: .shortened))"
     }
 
     private var sentText: String {
