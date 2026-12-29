@@ -324,6 +324,7 @@ One screen with a map and three sheets.
 
 - **Map** — places, today's planned path, the simulated position, a status pill
   (Idle, Connecting, At *place*, On the way to *place*, Reconnecting). While the loop
+  is not sending, a small green dot marks where it would be. While the loop
   runs, a small red dot marks the last real location the app saw, with its time. iOS gives
   every app the simulated location then, so the dot does not follow the phone.
 - **Start / Stop** — Stop clears the simulation and restores the real location.

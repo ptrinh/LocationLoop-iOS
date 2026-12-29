@@ -74,7 +74,6 @@ struct PlaceBadge: View {
     }
 }
 
-/// The simulated person on the map: solid while the loop sends, hollow as a preview.
 /// Where iOS says the phone is right now, with soft waves going out like a live location.
 /// Green while the loop holds a simulated location, red while the real one shows.
 struct LiveDot: View {
@@ -111,29 +110,32 @@ struct LiveDot: View {
     }
 }
 
-/// The last real location the app saw, shown while the loop holds a simulated one. It stands still:
-/// no waves, because it is not live.
-struct RealDot: View {
+/// A small dot that stands still, without waves because it is not live. Red: the last real
+/// location the app saw, while the loop holds a simulated one. Green: where the loop would be,
+/// while it is not sending.
+struct SmallDot: View {
+    let tint: Color
+    let label: String
+
     var body: some View {
         Circle()
-            .fill(Color.red)
+            .fill(tint)
             .frame(width: 11, height: 11)
             .overlay(Circle().stroke(.white, lineWidth: 2))
             .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
             .allowsHitTesting(false)
-            .accessibilityLabel("Last real location the app saw")
+            .accessibilityLabel(label)
     }
 }
 
+/// The simulated person on the map, while the loop sends.
 struct PersonaDot: View {
-    let live: Bool
-
     var body: some View {
         ZStack {
             Circle().fill(Color.accentColor.opacity(0.22)).frame(width: 34, height: 34)
-            Circle().fill(live ? Color.accentColor : Color(.systemBackground)).frame(width: 16, height: 16)
-            Circle().stroke(live ? Color.white : Color.accentColor, lineWidth: 3).frame(width: 16, height: 16)
+            Circle().fill(Color.accentColor).frame(width: 16, height: 16)
+            Circle().stroke(Color.white, lineWidth: 3).frame(width: 16, height: 16)
         }
-        .accessibilityLabel(live ? "Simulated position" : "Preview of the simulated position")
+        .accessibilityLabel("Simulated position")
     }
 }

@@ -45,14 +45,19 @@ struct MainView: View {
                     .stroke(Color.accentColor.opacity(0.75),
                             style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
             }
-            if let shown, placing == nil {
-                Annotation("", coordinate: shown.coordinate.location, anchor: .center) {
-                    PersonaDot(live: session.state == .running)
+            if session.state == .running, let shown, placing == nil {
+                Annotation("", coordinate: shown.coordinate.location, anchor: .center) { PersonaDot() }
+            } else if let planned, placing == nil {
+                // Not sending yet: where the loop would put the phone.
+                Annotation("", coordinate: planned.location, anchor: .center) {
+                    SmallDot(tint: .green, label: "Where the loop would be")
                 }
             }
             // Where the phone really was when the app last saw a real fix. Off the loop the live dot shows it.
             if let real = systemLocation.lastReal, session.state == .running, placing == nil {
-                Annotation(realTitle(real.time), coordinate: real.coordinate, anchor: .center) { RealDot() }
+                Annotation(realTitle(real.time), coordinate: real.coordinate, anchor: .center) {
+                    SmallDot(tint: .red, label: "Last real location the app saw")
+                }
             }
             // On top: what iOS reports now, simulated or real.
             if let live = systemLocation.coordinate, placing == nil {
@@ -111,6 +116,13 @@ struct MainView: View {
     private var shown: Fix? {
         if session.state.isOn, let fix = session.fix { return fix }
         return store.guide?.fix(at: now)
+    }
+
+    /// Where the loop would be while it is not sending. In manual mode the chosen spot itself,
+    /// without the noise a sent position carries.
+    private var planned: Coordinate? {
+        if store.mode == .manual, let spot = store.manualCoordinate { return spot }
+        return shown?.coordinate
     }
 
     private var todaysPaths: [[CLLocationCoordinate2D]] {
