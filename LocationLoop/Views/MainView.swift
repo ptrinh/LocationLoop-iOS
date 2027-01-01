@@ -61,7 +61,9 @@ struct MainView: View {
             }
             // On top: what iOS reports now, simulated or real.
             if let live = systemLocation.coordinate, placing == nil {
-                Annotation("", coordinate: live, anchor: .center) { LiveDot(simulated: session.state == .running) }
+                Annotation("", coordinate: live, anchor: .center) {
+                    LiveDot(simulated: session.state == .running, paused: scenePhase != .active)
+                }
             }
         }
         .onMapCameraChange(frequency: .onEnd) { context in region = context.region }

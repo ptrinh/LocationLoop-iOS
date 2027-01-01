@@ -311,6 +311,9 @@ measurement (§10), not claims.
 
 - Staying (most of the day): one send per 60 s, one coalesced timer, no GPS, no audio.
 - The screen clock (dot, "sent ... ago") stops while the app is not in front.
+- The waves of the location dot stop too. Their 30-per-second clock does not stop by
+  itself in the background: measured on an iPhone 13 mini with the screen locked, it woke
+  the app about 60 times a second (2 % of one core) against about 5 (0.1 %) without it.
 - Moving: one send per 4–8 s for the length of the trip, typically under an hour a day.
 - Target: under 3 % of battery per 24 h attributed to LocationLoop in Settings ▸ Battery
   on the test device.

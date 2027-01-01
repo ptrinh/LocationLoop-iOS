@@ -78,6 +78,9 @@ struct PlaceBadge: View {
 /// Green while the loop holds a simulated location, red while the real one shows.
 struct LiveDot: View {
     let simulated: Bool
+    /// True while the app is not on screen: the waves then stop, or their clock would keep waking the
+    /// app many times a second in the background.
+    var paused = false
     private var tint: Color { simulated ? .green : .red }
 
     private static let period = 2.6
@@ -87,7 +90,7 @@ struct LiveDot: View {
         ZStack {
             // The waves are the signal itself (live, and which colour), so they run with Reduce Motion too.
             // Driven by the clock: an animation started in onAppear does not run inside a map annotation.
-            TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: paused)) { context in
                 let time = context.date.timeIntervalSinceReferenceDate
                 ZStack {
                     ForEach(0..<2, id: \.self) { wave in
