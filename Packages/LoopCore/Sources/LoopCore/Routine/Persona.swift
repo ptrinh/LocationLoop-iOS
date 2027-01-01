@@ -133,7 +133,7 @@ public final class Persona: @unchecked Sendable {
 /// How often the position is sent. Sending is what costs battery, so it follows what the person does.
 public enum Cadence {
     public static let stayRange = 20.0...300.0
-    public static let defaultStay = 60.0
+    public static let defaultStay = 120.0
 
     public static func interval(for fix: Fix, stay: Double = defaultStay) -> (seconds: Double, tolerance: Double) {
         let base: Double, tolerance: Double

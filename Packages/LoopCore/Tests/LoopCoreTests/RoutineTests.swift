@@ -261,7 +261,7 @@ final class RoutineTests: XCTestCase {
     func testCadence() {
         var fix = Fix(coordinate: Coordinate(latitude: 0, longitude: 0), isMoving: false, speed: 0, mode: nil,
                       placeID: "home", destinationID: nil, untilChange: 3600)
-        XCTAssertEqual(Cadence.interval(for: fix).seconds, 60)
+        XCTAssertEqual(Cadence.interval(for: fix).seconds, Cadence.defaultStay)
         XCTAssertEqual(Cadence.interval(for: fix, stay: 500).seconds, 300)
         fix.untilChange = 10
         XCTAssertEqual(Cadence.interval(for: fix).seconds, 10.2, accuracy: 1e-9)

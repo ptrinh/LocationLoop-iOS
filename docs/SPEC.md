@@ -255,7 +255,7 @@ loop:
 
 | State | Interval | Timer tolerance |
 | --- | --- | --- |
-| staying | 60 s (setting: 20–300 s) | one third |
+| staying | 120 s (setting: 20–300 s) | one third |
 | walking | 8 s | 2 s |
 | vehicle | 4 s | 1 s |
 | reconnecting | 3 s doubling to 60 s | one third |
@@ -309,7 +309,7 @@ the gap and tell the user.
 No figures were published by comparable tools, so these are targets to verify by
 measurement (§10), not claims.
 
-- Staying (most of the day): one send per 60 s, one coalesced timer, no GPS, no audio.
+- Staying (most of the day): one send per 120 s, one coalesced timer, no GPS, no audio.
 - The screen clock (dot, "sent ... ago") stops while the app is not in front.
 - The waves of the location dot stop too. Their 30-per-second clock does not stop by
   itself in the background: measured on an iPhone 13 mini with the screen locked, it woke
