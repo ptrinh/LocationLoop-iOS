@@ -143,6 +143,36 @@ final class LoopbackTunnel {
         sendBeat()
     }
 
+    /// Experiment (SPEC §8): a command for the extension; nil without an answer in time or
+    /// without a tunnel of LocationLoop's own.
+    func ask(_ command: TunnelCommand, timeout: Double = 90) async -> TunnelReport? {
+        guard let session else { return nil }
+        return await withCheckedContinuation { continuation in
+            var answered = false
+            func finish(_ data: Data?) {
+                guard !answered else { return }
+                answered = true
+                continuation.resume(returning: data.flatMap(TunnelReport.init(data:)))
+            }
+            do {
+                try session.sendProviderMessage(command.data) { data in
+                    Task { @MainActor in finish(data) }
+                }
+            } catch {
+                finish(nil)
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(timeout))
+                finish(nil)
+            }
+        }
+    }
+
+    /// LocationLoop's own tunnel is up right now.
+    func isUp() async -> Bool {
+        await existingManager()?.connection.status == .connected
+    }
+
     private static let beatSkipWindow: Duration = .seconds(30)
     private var lastBeat: ContinuousClock.Instant?
 

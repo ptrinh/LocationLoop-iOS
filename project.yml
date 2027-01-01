@@ -53,7 +53,13 @@ targets:
     platform: iOS
     sources:
       - LocationLoopTunnel
+      # Experiment (SPEC §8): the extension holds the location channel itself.
+      - LocationLoop/Device/DeviceLink.swift
+      - LocationLoop/Device/DeviceError.swift
+      - LocationLoop/Device/RouteProbe.swift
     dependencies:
+      - framework: Frameworks/IDevice.xcframework
+        embed: false
       - package: LoopCore
     settings:
       base:

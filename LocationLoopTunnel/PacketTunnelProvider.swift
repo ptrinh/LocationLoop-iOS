@@ -9,6 +9,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     // Uptime instead of the wall clock, which jumps when the time or time zone changes.
     private var lastHeartbeat = ProcessInfo.processInfo.systemUptime
     private var watchdog: DispatchSourceTimer?
+    private let experiment = TunnelExperiment()
 
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: TunnelAddress.device)
@@ -30,10 +31,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             self.watchdog?.cancel()
             self.watchdog = nil
         }
-        completionHandler()
+        Task {
+            await experiment.tunnelStopped()
+            completionHandler()
+        }
     }
 
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {
+        if let command = TunnelCommand(data: messageData) {
+            Task { completionHandler?(await experiment.handle(command).data) }
+            return
+        }
         let asking = messageData == TunnelAddress.heartbeatAsking
         if asking || messageData == TunnelAddress.heartbeat {
             queue.async {
@@ -82,6 +90,11 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let left = TunnelAddress.heartbeatTimeout - (ProcessInfo.processInfo.systemUptime - lastHeartbeat)
         if left > 0 {
             watchdog?.schedule(deadline: .now() + left + 1, leeway: .seconds(10))
+            return
+        }
+        // Experiment: while the extension holds the position itself, it runs without the app.
+        if experiment.holding.isSet {
+            watchdog?.schedule(deadline: .now() + TunnelAddress.heartbeatTimeout, leeway: .seconds(30))
             return
         }
         watchdog?.cancel()

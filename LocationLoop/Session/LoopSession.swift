@@ -417,6 +417,80 @@ final class LoopSession: ObservableObject {
         sleeper?.cancel()
     }
 
+    // MARK: - Experiment
+
+    /// Experiment (SPEC §8), started with the launch argument `-tunnelExperiment hold|check|release`:
+    /// the tunnel extension holds the position, and the app does not run its loop or stay alive.
+    /// What happened goes to the log and to experiment.txt in Documents, without coordinates.
+    func experiment(_ mode: String, guide: Guide?) {
+        generation += 1
+        task?.cancel()
+        task = Task { [weak self] in await self?.runExperiment(mode, guide) }
+    }
+
+    static let experimentFile = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("experiment.txt")
+
+    private func runExperiment(_ mode: String, _ guide: Guide?) async {
+        var text = ""
+        func note(_ line: String) {
+            write("experiment: \(line)")
+            text += "\(ISO8601DateFormatter().string(from: Date())) \(line)\n"
+        }
+        func take(_ report: TunnelReport?, _ step: String) {
+            guard let report else { return note("\(step): no answer from the extension") }
+            note("\(step): extension \(report.holding ? "holds the position" : "holds nothing")")
+            report.lines.forEach { text += "    \($0)\n" }
+        }
+        defer {
+            let old = (try? String(contentsOf: Self.experimentFile, encoding: .utf8)) ?? ""
+            try? (old + text).write(to: Self.experimentFile, atomically: true, encoding: .utf8)
+        }
+        note("\(mode) begins")
+        do {
+            let wasUp = await tunnel.isUp()
+            note("tunnel was \(wasUp ? "up" : "down") when the app started")
+            try await tunnel.start()
+            switch mode {
+            case "hold":
+                guard let position = guide?.fix(at: Date())?.coordinate else { return note("no position to hold") }
+                let stored = UserDefaults.standard.integer(forKey: SettingsKey.lastPort)
+                let port = (1...65535).contains(stored) ? UInt16(stored) : PortResolver.fallbackPort
+                take(await tunnel.ask(TunnelCommand(
+                    .hold, port: port, hostname: Defaults.hostnameValue, pairing: try PairingStore.load(),
+                    latitude: position.latitude, longitude: position.longitude)), "hold")
+                UserDefaults.standard.set(true, forKey: SettingsKey.simulated)
+            case "release":
+                take(await tunnel.ask(TunnelCommand(.release)), "release")
+                UserDefaults.standard.set(false, forKey: SettingsKey.simulated)
+                await tunnel.stop()
+            default:
+                let report = await tunnel.ask(TunnelCommand(.status))
+                take(report, "status")
+                note(await systemLocationNote(heldAt: report))
+            }
+        } catch {
+            note("failed: \(error.localizedDescription)")
+        }
+    }
+
+    /// What iOS reports to the app now, compared with what the extension holds.
+    private func systemLocationNote(heldAt report: TunnelReport?) async -> String {
+        let watcher = SystemLocation()
+        watcher.watch(true)
+        defer { watcher.watch(false) }
+        for _ in 0..<20 where watcher.coordinate == nil { try? await Task.sleep(for: .milliseconds(500)) }
+        // A real fix would follow the first one within seconds.
+        try? await Task.sleep(for: .seconds(5))
+        guard let seen = watcher.coordinate else { return "system location: none within 15 s" }
+        let real = watcher.lastReal == nil ? "no real fix seen" : "a REAL fix was seen"
+        guard let latitude = report?.latitude, let longitude = report?.longitude else {
+            return "system location: \(real); nothing held to compare with"
+        }
+        let far = Coordinate(seen).distance(to: Coordinate(latitude: latitude, longitude: longitude)) > 200
+        return "system location: \(real), \(far ? "FARTHER than 200 m from" : "within 200 m of") the held position"
+    }
+
     // The log never holds coordinates: neither the simulated nor the real ones.
     private func write(_ text: String) {
         logCount += 1
