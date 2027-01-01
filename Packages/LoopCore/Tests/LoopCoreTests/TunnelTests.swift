@@ -45,4 +45,19 @@ final class TunnelTests: XCTestCase {
         XCTAssertEqual(DDIMethod.method(major: 26, minor: 3), .personalized)
         XCTAssertEqual(DDIMethod.method(major: 18, minor: 5), .personalized)
     }
+
+    func testProcessUsageBetweenReadings() {
+        let earlier = ProcessUsage(cpu: 1.5, wakeups: 10, energy: 2)
+        let later = ProcessUsage(cpu: 2.0, wakeups: 25, energy: 2.5)
+        XCTAssertEqual(later.since(earlier), ProcessUsage(cpu: 0.5, wakeups: 15, energy: 0.5))
+        // The process started again: its counters are the use since then.
+        let restarted = ProcessUsage(cpu: 0.2, wakeups: 3, energy: 0.1)
+        XCTAssertEqual(restarted.since(later), restarted)
+        XCTAssertEqual(ProcessUsage(data: later.data), later)
+        XCTAssertNil(ProcessUsage(data: Data("alive".utf8)))
+        #if canImport(Darwin)
+        XCTAssertGreaterThan(ProcessUsage.now().cpu, 0)
+        XCTAssertFalse(ProcessUsage.threads().isEmpty)
+        #endif
+    }
 }

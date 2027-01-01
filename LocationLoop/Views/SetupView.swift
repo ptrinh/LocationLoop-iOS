@@ -10,6 +10,9 @@ struct SetupView: View {
     @AppStorage(SettingsKey.stayInterval) private var stayInterval = Cadence.defaultStay
     @AppStorage(SettingsKey.driftMeters) private var driftMeters = Persona.defaultDrift
     @AppStorage(SettingsKey.hostname) private var hostname = Defaults.hostname
+    @AppStorage(SettingsKey.debug) private var debug = false
+    @AppStorage(SettingsKey.keepScreenOn) private var keepScreenOn = false
+    @State private var hasMeasurements = EnergyLog.hasFile
 
     private enum Importing { case pairing, routine }
     @State private var importing: Importing?
@@ -26,6 +29,7 @@ struct SetupView: View {
                 routesSection
                 loopSection
                 routineSection
+                debugSection
                 Section {
                     NavigationLink("Log") { LogView() }
                     NavigationLink("Licences") { NoticeView() }
@@ -138,6 +142,27 @@ struct SetupView: View {
         } footer: {
             Text("Longer saves battery. On the way the position is sent every 4 to 8 seconds regardless.")
         }
+    }
+
+    private var debugSection: some View {
+        Section {
+            Toggle("Debug", isOn: $debug)
+            if debug {
+                Toggle("Keep the screen on", isOn: $keepScreenOn)
+            }
+            if hasMeasurements {
+                ShareLink("Share energy.csv", item: EnergyLog.url)
+                Button("Delete the measurements", role: .destructive) {
+                    EnergyLog.delete()
+                    hasMeasurements = false
+                }
+            }
+        } header: {
+            Text("Debug")
+        } footer: {
+            Text("While the loop runs, writes what LocationLoop and its tunnel use (processor time, wakeups, energy) and the battery level to energy.csv in LocationLoop's folder in Files, about every 5 minutes. No locations.")
+        }
+        .onAppear { hasMeasurements = EnergyLog.hasFile }
     }
 
     private var routineSection: some View {

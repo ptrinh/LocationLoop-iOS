@@ -34,14 +34,15 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {
-        if messageData == TunnelAddress.heartbeat {
+        let asking = messageData == TunnelAddress.heartbeatAsking
+        if asking || messageData == TunnelAddress.heartbeat {
             queue.async {
                 self.lastHeartbeat = ProcessInfo.processInfo.systemUptime
                 // Moved on with every beat, so it never fires while LocationLoop keeps beating.
                 self.watchdog?.schedule(deadline: .now() + TunnelAddress.heartbeatTimeout, leeway: .seconds(10))
             }
         }
-        completionHandler?(nil)
+        completionHandler?(asking ? ProcessUsage.now().data : nil)
     }
 
     private func readPackets() {

@@ -149,7 +149,14 @@ final class LoopbackTunnel {
     private func sendBeat() {
         guard let session, wanted else { return }
         do {
-            try session.sendProviderMessage(TunnelAddress.heartbeat) { _ in }
+            if EnergyLog.isOn {
+                try session.sendProviderMessage(TunnelAddress.heartbeatAsking) { answer in
+                    guard let usage = answer.flatMap(ProcessUsage.init(data:)) else { return }
+                    Task { @MainActor in EnergyLog.shared.tunnel = usage }
+                }
+            } else {
+                try session.sendProviderMessage(TunnelAddress.heartbeat) { _ in }
+            }
             lastBeat = .now
         } catch {
             lastBeat = nil

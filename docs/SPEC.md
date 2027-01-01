@@ -336,7 +336,10 @@ One screen with a map and three sheets.
 - **Schedule** — blocks for weekdays and weekends; start time, jitter, candidates, skip
   chance; vehicle and bedtime.
 - **Setup** — pairing file import and status, DDI status, route book status, send
-  interval, log, import/export of the routine as JSON through the Files app.
+  interval, log, import/export of the routine as JSON through the Files app. A **Debug**
+  switch measures the battery cost: while the loop runs, about every 5 minutes it writes what
+  the app and its tunnel used (processor time, wakeups, energy) and the battery level to
+  `energy.csv` in the app's folder in Files. It can also keep the screen on.
 
 ## 10. Verification
 
@@ -381,6 +384,7 @@ LocationLoop itself is MIT.
   settings and the vendor mirror.
 - The log never contains coordinates of the real location. The last real location shown on
   the map is kept in memory only.
+- `energy.csv`, written only while Debug is on, holds no locations.
 
 ## 13. Out of scope for 0.1, candidates for later
 

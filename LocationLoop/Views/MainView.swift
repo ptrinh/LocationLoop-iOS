@@ -31,6 +31,9 @@ struct MainView: View {
     @State private var now = Date()
     @State private var didFrame = false
 
+    @AppStorage(SettingsKey.debug) private var debug = false
+    @AppStorage(SettingsKey.keepScreenOn) private var keepScreenOn = false
+
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -81,6 +84,9 @@ struct MainView: View {
                 now = Date()
                 try? await Task.sleep(for: .seconds(2), tolerance: .seconds(0.5))
             }
+        }
+        .onChange(of: debug && keepScreenOn, initial: true) { _, on in
+            UIApplication.shared.isIdleTimerDisabled = on
         }
         .onAppear {
             frameOnce()

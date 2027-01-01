@@ -18,6 +18,7 @@ struct LocationLoopApp: App {
                 .onReceive(store.$guide) { session.update($0) }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { session.becameActive() }
+                    if session.state.isOn { EnergyLog.shared.sample("screen") }
                 }
                 .task {
                     // The loop was on when the app last ended: carry on without a tap.

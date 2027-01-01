@@ -18,6 +18,10 @@ enum SettingsKey {
     static let manualPlace = "manualPlace"
     /// The loop was on when the app last ran; it starts again by itself.
     static let wasRunning = "loopWasRunning"
+    /// Debug in Setup: measure what the app and its tunnel use.
+    static let debug = "debugMode"
+    /// With Debug on, the screen does not turn off while the app is in front.
+    static let keepScreenOn = "keepScreenOn"
 }
 
 enum Defaults {

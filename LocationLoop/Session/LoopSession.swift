@@ -87,6 +87,7 @@ final class LoopSession: ObservableObject {
         keepAlive.start()
         state = .connecting("Connecting")
         write("loop on")
+        EnergyLog.shared.sample("loop on")
         let started = generation
         task = Task { [weak self] in await self?.run(started) }
     }
@@ -102,6 +103,7 @@ final class LoopSession: ObservableObject {
         Notifier.clear()
         Notifier.disarmGone()
         state = .idle
+        EnergyLog.shared.sample("loop off")
         leftBehind = fix?.coordinate
         fix = nil
         needsTakeover = false
@@ -196,6 +198,7 @@ final class LoopSession: ObservableObject {
                 self.fix = fix
                 lastSent = Date()
                 state = .running
+                EnergyLog.shared.sample("sent", moving: fix.isMoving)
                 let stay = UserDefaults.standard.double(forKey: SettingsKey.stayInterval)
                 let wait = Cadence.interval(for: fix, stay: stay)
                 Notifier.armGone(coveringPause: wait.seconds + wait.tolerance)
@@ -210,6 +213,7 @@ final class LoopSession: ObservableObject {
                 if failure.isFinal { return halt(failure.message, started) }
                 needsTakeover = failure.needsTakeover
                 state = .reconnecting(failure.message)
+                EnergyLog.shared.sample("failed")
                 // A single miss is often a network change; the owner is told once it lasts.
                 if failures == 3 { Notifier.realLocationVisible(reason: failure.message) }
                 let delay = failure.needsTakeover ? 60 : Cadence.retryDelay(failures: failures)
